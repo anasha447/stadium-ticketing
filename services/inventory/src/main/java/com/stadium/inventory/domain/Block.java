@@ -7,6 +7,7 @@ public record Block(String id, Level level, int position, Side side, Tier tier,
                     BigDecimal basePrice, List<Integer> rowSeats) {
 
     public int seatCount() {
-        return 0;   // Step 4
+        return rowSeats.stream().mapToInt(Integer::intValue).sum();
+
     }
 }

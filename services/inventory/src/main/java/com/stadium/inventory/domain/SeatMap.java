@@ -5,7 +5,7 @@ import java.util.List;
 public record SeatMap(long matchId, List<Block> blocks) {
 
     public int seatCount() {
-        return 0;   // Step 4
+        return blocks.stream().mapToInt(Block::seatCount).sum();
     }
 
     public boolean contains(String seatId) {

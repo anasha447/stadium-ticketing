@@ -34,4 +34,23 @@ class StadiumTest {
         assertThat(seatMap.blocks().get(40).id()).isEqualTo("201");
         assertThat(seatMap.blocks().get(119).id()).isEqualTo("340");
     }
+    @Test
+    void rowsGrowEvenlyFromFrontToBack() {
+        assertThat(block("101").rowSeats()).containsExactly(
+                18, 18, 19, 19, 19, 19, 20, 20, 20, 20, 21, 21,
+                21, 21, 22, 22, 22, 22, 23, 23, 23, 23, 24, 24);
+        assertThat(block("214").rowSeats()).containsExactly(22, 22, 23, 23, 23, 23, 24, 24, 24, 24, 25, 25);
+        assertThat(block("301").rowSeats()).hasSize(28).startsWith(22).endsWith(30);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"101, 504", "214, 282", "301, 728"})
+    void seatsPerBlock(String id, int seats) {
+        assertThat(block(id).seatCount()).isEqualTo(seats);
+    }
+
+    @Test
+    void holds60560Seats() {
+        assertThat(seatMap.seatCount()).isEqualTo(60_560);
+    }
 }
