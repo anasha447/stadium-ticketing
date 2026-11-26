@@ -53,4 +53,12 @@ class StadiumTest {
     void holds60560Seats() {
         assertThat(seatMap.seatCount()).isEqualTo(60_560);
     }
+    @ParameterizedTest
+    @CsvSource({
+            "101, 0, WEST", "112, 11, WEST", "113, 12, NORTH", "120, 19, NORTH",
+            "121, 20, EAST", "132, 31, EAST", "133, 32, SOUTH", "140, 39, SOUTH"})
+    void blocksGoRoundTheBowl(String id, int position, Side side) {
+        assertThat(block(id).position()).isEqualTo(position);
+        assertThat(block(id).side()).isEqualTo(side);
+    }
 }

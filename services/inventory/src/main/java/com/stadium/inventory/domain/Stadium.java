@@ -39,10 +39,35 @@ public final class Stadium {
         for (LevelShape shape : LEVELS) {
             for (int position = 0; position < BLOCKS_PER_LEVEL; position++) {
                 String id = String.format("%d%02d", shape.firstDigit(), position + 1);
-                blocks.add(new Block(id, shape.level(), position, null, null, null, rowSeatsOf(shape)));
+                SidePlace place = sideOf(position);
+                blocks.add(new Block(id, shape.level(), position, place.side(), null, null, rowSeatsOf(shape)));
             }
         }
         return new SeatMap(matchId, blocks);
+    }
+
+    private record SideShape(Side side, int blocks) {
+    }
+
+    private static final List<SideShape> SIDES = List.of(
+            new SideShape(Side.WEST, 12),
+            new SideShape(Side.NORTH, 8),
+            new SideShape(Side.EAST, 12),
+            new SideShape(Side.SOUTH, 8));
+
+    /** Where a position is: its Side, how far along that Side (0 …), and the Side's length. */
+    private record SidePlace(Side side, int index, int length) {
+    }
+
+    private static SidePlace sideOf(int position) {
+        int start = 0;
+        for (SideShape shape : SIDES) {
+            if (position < start + shape.blocks()) {
+                return new SidePlace(shape.side(), position - start, shape.blocks());
+            }
+            start += shape.blocks();
+        }
+        throw new IllegalArgumentException("No Block at position " + position);
     }
 
 }
