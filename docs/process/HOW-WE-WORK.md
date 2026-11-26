@@ -184,6 +184,10 @@ Claude does not jump to the fix. It asks: 1. What did you expect? 2. What happen
    So Phase 5 happens just before the merge in Phase 4, step 4.
 3. Claude writes a **learning record** for anything this ticket gave real evidence of
    (§9), and names the next ticket.
+4. If the ticket changed a request, a response, a Redis key, a table or a Kafka topic,
+   Claude updates `docs/learning/system-tour.mjs` (the site's **System** tab: architecture,
+   the purchase simulation, the visuals) in the same commit, so the simulation never
+   shows an old design. Ticket statuses there update by themselves from the roadmap.
 
 **Interview question:** once per sprint, at the Sprint Review — Anas answers in writing,
 Claude gives a model answer to compare.

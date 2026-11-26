@@ -1,0 +1,37 @@
+package com.stadium.inventory.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StadiumTest {
+
+    static final Map<Tier, BigDecimal> PRICES = Map.of(
+            Tier.CLUB_PREMIUM, new BigDecimal("650.00"),
+            Tier.VIP_1, new BigDecimal("320.00"),
+            Tier.VIP_2, new BigDecimal("180.00"),
+            Tier.STANDARD, new BigDecimal("90.00"));
+
+    private final SeatMap seatMap = Stadium.seatMapFor(1, PRICES);
+
+    private Block block(String id) {
+        return seatMap.blocks().stream().filter(b -> b.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void hasFortyBlocksOnEachLevel() {
+        assertThat(seatMap.blocks()).hasSize(120);
+        assertThat(seatMap.blocks().stream().collect(Collectors.groupingBy(Block::level, Collectors.counting())))
+                .containsOnly(Map.entry(Level.LOWER, 40L), Map.entry(Level.CLUB, 40L), Map.entry(Level.UPPER, 40L));
+        assertThat(seatMap.blocks()).extracting(Block::id).doesNotHaveDuplicates();
+        assertThat(seatMap.blocks().get(0).id()).isEqualTo("101");
+        assertThat(seatMap.blocks().get(39).id()).isEqualTo("140");
+        assertThat(seatMap.blocks().get(40).id()).isEqualTo("201");
+        assertThat(seatMap.blocks().get(119).id()).isEqualTo("340");
+    }
+}

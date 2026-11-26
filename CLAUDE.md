@@ -98,7 +98,8 @@ Rules 1–11 are for the **backend**. For anything under `frontend/`:
 5. **Close (automatic, unasked):** append the lesson's Wrap-up, **write the
    `LEARNING-NOTES.md` entry yourself** (short, plain, human — Anas's voice), **switch
    Current status below to the next ticket**, write a learning record if there was real
-   evidence, rebuild the site. Anas reviews, commits it on the branch, then merges. Weekly: Anas does one round in the site's **Review** tab.
+   evidence, update `docs/learning/system-tour.mjs` if a request, key, table or topic
+   changed, rebuild the site. Anas reviews, commits it on the branch, then merges. Weekly: Anas does one round in the site's **Review** tab.
 
 ## Current status
 
@@ -142,7 +143,7 @@ infra/k8s/                 manifests (from Sprint 13)
 docs/architecture/         ARCHITECTURE (incl. events + endpoints), DESIGN, DATA-MODEL
 docs/adr/                  architecture decision records
 docs/process/              HOW-WE-WORK, ROADMAP (incl. stretch + icebox), sprints/SPRINT-NN.md
-docs/learning/             LEARNING-NOTES (Anas), lessons/, records/, RESOURCES (Claude), build.mjs → index.html
+docs/learning/             LEARNING-NOTES (Anas), lessons/, records/, RESOURCES (Claude), system-tour.mjs (System tab), build.mjs → index.html
 .claude/skills/            tdd, grilling, domain-modeling, codebase-design, grill-with-docs, improve-codebase-architecture, …
 ```
 

@@ -159,6 +159,7 @@ details.ticket[open] > summary .ticket-row::after { content: "▾"; }
   details.sprint > summary { grid-template-columns: 1fr; }
   .sprint-meta { text-align: left; }
 }
+/*__SYSTEM_CSS__*/
 </style>
 </head>
 <body>
@@ -167,6 +168,7 @@ details.ticket[open] > summary .ticket-row::after { content: "▾"; }
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" data-tab="lessons" aria-selected="true">Lessons</button>
     <button class="tab" role="tab" data-tab="sprints" aria-selected="false">Sprints</button>
+    <button class="tab" role="tab" data-tab="system" aria-selected="false">System</button>
     <button class="tab" role="tab" data-tab="concepts" aria-selected="false">Concepts</button>
     <button class="tab" role="tab" data-tab="review" aria-selected="false">Review</button>
     <button class="tab" role="tab" data-tab="notes" aria-selected="false">My notes</button>
@@ -187,6 +189,16 @@ details.ticket[open] > summary .ticket-row::after { content: "▾"; }
     </section>
     <section class="panel sprints" data-panel="sprints" hidden>
 <!--__SPRINTS__-->
+    </section>
+    <section class="panel system" data-panel="system" hidden>
+      <nav class="sys-nav" aria-label="System">
+        <a href="#system/architecture" data-page="architecture">Architecture</a>
+        <a href="#system/sim/1" data-page="sim">Simulation</a>
+        <a href="#system/visuals" data-page="visuals">Visuals</a>
+      </nav>
+      <div class="sys-page" id="sys-architecture"></div>
+      <div class="sys-page" id="sys-sim" hidden></div>
+      <div class="sys-page" id="sys-visuals" hidden></div>
     </section>
     <section class="panel concepts" data-panel="concepts" hidden>
       <h2>Concept index</h2>
@@ -246,16 +258,19 @@ function showTab(name) {
   $$(".panel").forEach(p => p.hidden = p.dataset.panel !== name);
   $("#side").hidden = name !== "lessons";
   document.querySelector(".layout").classList.toggle("wide", name !== "lessons");
+  document.querySelector(".layout").classList.toggle("sys", name === "system");
 }
 const setHash = h => { try { history.replaceState(null, "", "#" + h); } catch {} };
 $$(".tab").forEach(t => t.onclick = () => {
   if (t.dataset.tab === "lessons") { setHash(store.get("last") || ""); route(store.get("last") || ""); }
+  else if (t.dataset.tab === "system") { const h = store.get("sys") || "system/architecture"; setHash(h); route(h); }
   else { if (t.dataset.tab === "sprints") setHash("sprints"); showTab(t.dataset.tab); }
 });
 
 // routing: #TKT-101 or #TKT-101/anchor
 function route(hash) {
-  const [id, anchor] = decodeURIComponent(typeof hash === "string" ? hash : location.hash.slice(1)).split("/");
+  const [id, anchor, extra] = decodeURIComponent(typeof hash === "string" ? hash : location.hash.slice(1)).split("/");
+  if (id === "system") { showTab("system"); window.showSystem?.(anchor, extra); return; }
   if (id === "sprints") {
     showTab("sprints");
     const el = anchor && document.getElementById("ticket-" + anchor);
@@ -351,6 +366,9 @@ results.addEventListener("click", () => { results.hidden = true; q.value = ""; }
 document.addEventListener("keydown", e => { if (e.key === "Escape") results.hidden = true; if (e.key === "/" && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
 
 $("#built").textContent = `Built ${DATA.built} · rebuild with: node docs/learning/build.mjs`;
+</script>
+<script>
+/*__SYSTEM_JS__*/
 </script>
 <script type="module">
 // Diagrams: ```mermaid blocks in a lesson. Mermaid needs the network; offline the source text shows instead.
