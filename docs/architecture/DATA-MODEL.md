@@ -30,7 +30,7 @@ Where a Seat sits in its Block's string is pure arithmetic on `row_seats`
 
 | Key | Type | Value | Written by | Purpose |
 |---|---|---|---|---|
-| `match:{m}:states:<blockId>` | string | one `A`/`H`/`S` per Seat of the Block (≈ 300–840 chars) | warmup, all scripts | **authoritative Seat State**; the read path and the Run search read it as is |
+| `match:{m}:states:<blockId>` | string | one `A`/`H`/`S` per Seat of the Block (282 in Club, 504 in Lower, 728 in Upper) | warmup, all scripts | **authoritative Seat State**; the read path and the Run search read it as is |
 | `match:{m}:seat-holds` | hash | seatId → holdId, only for Seats now `H` | hold, release, confirm scripts | which Hold has a held Seat |
 | `match:{m}:hold:<holdId>` | hash + **TTL** | `fanId`, `seatIds`, `quoteId`, `createdAt`, `expiresAt` | `hold_seats`, `find_and_hold_run` | the Hold itself |
 | `match:{m}:holds:expiring` | zset | holdId → expiry epoch ms | hold scripts | **the clock of record** and the sweeper's work list |
@@ -67,13 +67,14 @@ when Redis has lost the map or before booking opens, never during a sale.
 | `hold_seats.lua` | occupancy, expiring, seat-holds, hold, fanHolds, state keys… | holdId, fanId, ttlMs, nowMs, maxSeats, then triples `seatId, stateKeyIndex, offset` | `{1}` held · `{0, conflictSeatIds…}` · `{-1, "CAP", currentSeats}` |
 | `release_hold.lua` | occupancy, expiring, seat-holds, hold, fanHolds, state keys… | holdId, fanId, reason, then triples | `{1}` released · `{0}` already gone |
 | `find_and_hold_run.lua` | as `hold_seats` | holdId, fanId, ttlMs, nowMs, then candidates `stateKeyIndex, rowOffset, rowLength, start, length, orphanAllowed, seatIds…` | `{1, candidateIndex}` · `{0}` miss |
-| `confirm_sold.lua` | occupancy, expiring, seat-holds, hold, fanHolds, state keys… | holdId, nowMs, then triples from the Hold's Seats | `{1, seatIds…}` · `{0, "EXPIRED"}` |
+| `confirm_sold.lua` | occupancy, expiring, seat-holds, hold, fanHolds, state keys… | holdId, fanId, nowMs, then triples from the Hold's Seats | `{1, seatIds…}` · `{0, "EXPIRED"}` · `{0, "NOT_YOURS"}` |
 | `unconfirm.lua` | occupancy, state keys… | then triples | `{1}` |
 
 Script rules:
 - Lua **never builds key names**: every key arrives in `KEYS[]`.
 - Lua never works out an offset: Java computes it from the layout and passes it.
 - A Seat that is `H` whose Hold's `holds:expiring` score is ≤ `nowMs` counts as `A`.
+- `confirm_sold` refuses a Hold of another Fan (it replaces the Checkout Grant, ADR-0009).
 - `release_hold` only frees Seats whose `seat-holds` entry is exactly its own holdId
   (idempotent, safe to race with the sweeper).
 - Every change to a character also changes the Match counters and that Block's counters.
@@ -175,13 +176,13 @@ CREATE TABLE match_tier_prices (
 Standard 90.00 EUR. A Match's Price Override wins when there is one. Overrides can change
 only until the Match's `bookingOpensAt`; after that the endpoint answers 409.
 
-Later migrations: `outbox` (TKT-405), `shedlock` if the JDBC provider is chosen.
+Later migrations: `outbox` (TKT-405).
 
 ## 3. Postgres — ticketing (`ticketing_db`) — sketch, detailed in Sprint 5
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `orders` | `id`, `hold_id` **UNIQUE**, `fan_id`, `match_id`, `quote_id`, `amount`, `currency`, `status`, `version` | one Order per Hold |
+| `orders` | `id`, `hold_id` **UNIQUE**, `hold_expires_at`, `fan_id`, `match_id`, `quote_id`, `amount`, `currency`, `status`, `version` | one Order per Hold; PENDING past `hold_expires_at` with no Payment Attempt in progress reads as FAILED |
 | `payment_attempts` | `id`, `order_id`, `idempotency_key` UNIQUE, `psp_ref`, `status` | partial unique: one `CAPTURED` per order (RF-06) |
 | `idempotency_keys` | `key` PK, `request_hash`, `response_json`, `status`, `created_at` | 422 on body mismatch |
 | `saga_instances` | `order_id` PK, `step`, `status`, `updated_at`, `version` | resumable saga |
@@ -202,8 +203,7 @@ Later migrations: `outbox` (TKT-405), `shedlock` if the JDBC provider is chosen.
 ## 5. Postgres — catalog (`catalog_db`) — sketch, Sprint 4
 
 `competitions`, `teams`, `matches` (id, provider_id UNIQUE, home/away, kickoff_at,
-booking_opens_at, status, importance, print_allowed), `standings`,
-`live_scores` (projection), `sync_state` (feed, etag, last_synced_at), `outbox`.
+booking_opens_at, status, importance, ⭐ print_allowed), ⭐ `live_scores` (projection), `sync_state` (feed, etag, last_synced_at), `outbox`.
 
 ## 6. Other stores
 
@@ -215,12 +215,17 @@ booking_opens_at, status, importance, print_allowed), `standings`,
   | `waitroom:{m}:queue` | zset | fanId → drawn position | the Draw's order; late joiners go to the back |
   | `waitroom:{m}:serving` | string | highest drawn position admitted so far (N) | one number for everyone: a Fan's place is `drawnPosition − N` |
   | `waitroom:{m}:admitted` | zset | fanId → admission deadline epoch ms | the Admission Cap (at most 10,000 with a deadline in the future) |
-  | `waitroom:{m}:admitted-since` | hash | fanId → admitted epoch ms | the 30-minute ceiling |
+  | `waitroom:{m}:holds-used` | hash | fanId → Holds made in this admission (0–3) | the three-Hold limit |
+  | `waitroom:{m}:hold-ends` | hash | holdId → the Hold's `expiresAt` epoch ms | how much unused time a release gives back, and only once |
   | channel `waitroom:{m}` | pub/sub | N | one broadcast per change, written to every open stream |
 
-  The admission deadline is now + 10 min while the Fan has no live Hold, the Hold's
-  `expiresAt` while one is live (the gateway reads it from the 201 of `POST /holds` as it
-  passes through, so no event is needed), and never later than admitted + 30 min. An
-  Order CONFIRMED ends it at once. Plus rate-limit buckets (TKT-1005).
+  The admission deadline starts at admitted + 10 min (ADR-0009). The gateway moves it with
+  what passes through it, so no event is needed. It counts a Hold **before** it forwards
+  `POST /holds` and takes the count back if the answer is not 201, so two requests at the
+  same moment cannot both take the last Hold. A 201 adds the Hold's remaining time; a 204 of `DELETE /holds/{id}` removes the Hold from
+  `hold-ends` and, if it was there and still live, takes its unused time back; a Hold that
+  runs out changes nothing. With three Holds used, the deadline is the end of the last live
+  Hold. An Order seen CONFIRMED in a response ends the admission at once. Each step is one
+  small script. Plus rate-limit buckets (TKT-1005).
 - **redis-cache:** catalog read models, TTL + stale-while-revalidate.
 - ⭐ Stretch: **Neo4j** (fraud graph) and **MinIO** (ticket documents).

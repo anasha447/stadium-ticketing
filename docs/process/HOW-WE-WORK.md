@@ -45,13 +45,28 @@ Anas says: **"Start TKT-###."** Claude then:
    2026-11-17, first used in TKT-102). The aim: less to hold in your head, more doing,
    and nothing you need hidden at the bottom of the page.
 
+   **Brief first, then the details** (added 2026-11-26; the model is the TKT-104 lessons).
+   Every lesson opens with the goal and the big picture before any mechanism, so Anas
+   knows *what* he builds, *why*, and *where it fits* before *how*. Writing rules for the
+   whole lesson:
+   - Simple English, short sentences. An everyday picture first (a cinema, a bank
+     transfer, a bus seat), then the technical word.
+   - Every new word is explained where it first appears, in one line.
+   - Examples use this project's real numbers and names (`214-R07-12`, 60,560, Block 214),
+     never `foo` or `x`.
+   - Each idea gets a one-line **In brief** and then its details, so the page can be read
+     quickly or slowly.
+
    **Part 1 — The Concept** (`## Part 1 — The Concept`, sections as `###`)
 
    | Section | What it holds |
    |---|---|
    | front matter `source:` | the **one primary source** to read for this ticket (shown at the top of the page) |
-   | **The story** | the ticket in plain words, where it sits in the system, a "Done looks like" checklist |
-   | **The big picture** | one diagram of how the parts talk or how data flows (Mermaid) |
+   | **In one minute** (always first) | **the goal in one sentence**; a strip linking the ticket to what came before and after (`TKT-103 ✅ empty tables → TKT-104 ◀ you are here → TKT-105 …`); a **"Your question → the short answer"** table with one line for every new idea in the ticket; for a split ticket, a table of what each lesson does; then the **"Done looks like"** checklist |
+   | **The story** | the ticket as a problem Anas can retell in an interview: the problem, the options tried, what was chosen, the evidence |
+   | **Where it connects** | what earlier tickets built that this one uses or changes (the real tables, classes and files, often as a before/after picture), and what later tickets will build on it |
+   | **The ticket's own ideas, slowly** | one `###` section for each new idea of the ticket itself, such as "`offsetOf`, slowly": **In brief** (one line), an everyday picture, a worked example with real numbers, and the usual mix-ups. These explain *our* design; framework mechanisms stay in Under the hood |
+   | **The big picture** | one diagram of how the parts talk or how data flows (Mermaid), plus a **"who does what"** table: each class or component, its only job, and "think of it as" |
    | **Ways to build it** | 2–3 real options with their trade-offs |
    | **What we chose and why** | the choice, the rejected options, and when they *would* win |
    | **Under the hood** | **at most 4** concepts as `####`: what it is, what Spring / Redis / Kafka does behind the scenes, defaults that bite, the Boot 4 difference — each ending with a **Source:** link |
@@ -63,6 +78,9 @@ Anas says: **"Start TKT-###."** Claude then:
    | **The seam** | what it catches and what it misses, then a table of how the test/check state moves commit by commit |
    | **Before you start** | where Anas is (branch, uncommitted files) with the command to check it |
    | **Slices → numbered steps** | `### Slice N`, then `#### Step N — …`; steps are numbered across the whole lesson |
+   | **What and why** | every step opens with one to three sentences: what this step adds and why it is needed now |
+   | **On paper first** | where the step has logic, a worked example with real numbers to do by hand before coding |
+   | **Stuck? A bigger hint** | an optional `<details>` box under the nudges: the shape of the solution, never the solution |
    | **Code in the step** | starter code, skeletons, config and terminal commands go in the step that needs them, never in a hints section |
    | **File tree** | whenever a file or folder is created, a tree from the repo root with `← new` marks |
    | **⚠️ Warning blocks** | `> ⚠️ **Warning — …**` for environment traps (Windows vs Linux, caches, indentation), placed **before** the step where the mistake happens |
@@ -70,13 +88,16 @@ Anas says: **"Start TKT-###."** Claude then:
    | **Explicit commits** | every commit says when, which files (`git add` by name), and the exact message: `git commit -m "type(scope): subject"` |
    | **Diagrams** | Mermaid (` ```mermaid `) or ASCII (` ```text `) wherever data structures, queues, keys, state or messages move: how it is laid out in memory and how it changes |
    | **If it goes wrong** | a short table: what you see, where, what it means |
+   | **What you have now** | at the end of Part 2, a small picture of what works now, what doesn't yet, and which ticket comes next |
 
    Then **Check yourself**: 3–5 ` ```quiz ` questions with instant feedback (format below).
 
    Strict TDD still holds: the steps give the test shape and the expected red, and Anas
    writes the logic that turns it green. A finished domain class is never in the lesson.
 
-   **Short lessons:** one tangible win each. If a ticket needs more than 4 new concepts
+   **Short lessons:** one tangible win each. The limit of 4 is for *Under the hood*
+   (framework and infrastructure); the ticket's own ideas get their "slowly" sections on
+   top. If a ticket needs more than 4 new concepts
    (typically an 8-point ticket), it gets **one lesson per slice**:
    `TKT-104-1.md`, `TKT-104-2.md`, … each with `ticket: TKT-104` in its front matter.
 
@@ -311,14 +332,14 @@ only on return values. Every bug fixed gets a failing test first.
 | Group atomicity | 4 seats requested, 4th taken → **zero** seats held | TKT-202 |
 | Fan cap | 5th seat across live holds rejected | TKT-202 |
 | Lazy expiry | hold with 1 s TTL → seats allocatable with sweeper disabled | TKT-203 |
-| Sweep | expired hold released, counters correct, `hold.expired` emitted once | TKT-205, TKT-305 |
+| Sweep | expired hold released, counters correct, `hold.expired` emitted once, also with two pods | TKT-205, TKT-305 |
 | Adjacency | every Run contiguous, length k, in one Row; no Orphan when avoidable | TKT-301, TKT-302 |
 | Pricing | importance × tier × demand × hoursToKickoff, floor, cap, discount ladder | TKT-303 |
 | Quote immutability | changing price inputs after issue does not change the Quote | TKT-304 |
 | Idempotency | 50 concurrent `POST /orders` with one key → one Order, one charge | TKT-503 |
 | Saga | failure injected at each step → correct compensation, no charge without ticket | TKT-505 |
 | Rotating Credential | expired code rejected; second scan is a Dispute naming the first gate | TKT-1101, TKT-1102 |
-| Admission | never more than 10,000 admitted at once; 10 min without a Hold → out; 30 min at most | TKT-702 |
+| Admission | never more than 10,000 admitted at once; 10 min to choose, paused during a Hold; a 4th Hold refused; 34 min at most | TKT-702 |
 | End to end | k6: 10k admitted Fans sell out 60,560 Seats → zero oversell, zero duplicate charge, pool never exhausted; Waiting Room streams to the laptop's limit | TKT-1204 (smoke: TKT-803) |
 
 ## 8. Skills — which one, when

@@ -6,7 +6,7 @@
 ## What this project is
 
 A microservices platform that sells **60,560 Seats per football match** (120 Blocks on
-three Levels, four Tiers), mirrors real fixtures and live scores, and survives a
+three Levels, four Tiers), mirrors real fixtures, and survives a
 **100,000-Fan flash crowd** at the moment booking opens, with at most 10,000 admitted
 at once. Portfolio project, built as a learning exercise.
 
@@ -83,10 +83,13 @@ Rules 1–11 are for the **backend**. For anything under `frontend/`:
 2. **Kickoff + lesson:** read `docs/learning/records/`, agree seams, check facts in
    `docs/learning/RESOURCES.md` (never memory alone), then write a **short** lesson in
    `docs/learning/lessons/TKT-###.md` in the **two-part format** (HOW-WE-WORK §1, Phase 2):
-   **Part 1 — The Concept** (story · big picture · ways to build it · what we chose ·
-   under the hood, ≤ 4 concepts with a Source link) and **Part 2 — The Implementation**
-   (numbered steps per slice: file tree, starter code in the step, ⚠️ warning *before*
-   the trap, ✅ expected output, exact commit) · `quiz` questions. Diagrams (Mermaid or
+   **Part 1 — The Concept** (**in one minute** first: the goal in one sentence, the link to
+   earlier and later tickets, a short-answer table for every new idea · story · where it
+   connects · the ticket's own ideas, slowly · big picture with "who does what" · ways to
+   build it · what we chose · under the hood, ≤ 4 concepts with a Source link) and **Part 2 — The Implementation**
+   (numbered steps per slice, each opening with *what and why*: file tree, starter code in
+   the step, ⚠️ warning *before* the trap, ✅ expected output, exact commit; *what you have
+   now* at the end) · `quiz` questions. Simple English, brief first, then the details. Diagrams (Mermaid or
    ASCII) wherever data or state moves. Run `node docs/learning/build.mjs`.
    More than 4 concepts → one lesson per slice (`TKT-###-1.md`, …).
 3. **Build:** per slice — Anas runs the test red, writes the code, goes green; you check
@@ -99,9 +102,10 @@ Rules 1–11 are for the **backend**. For anything under `frontend/`:
 
 ## Current status
 
-- **Sprint:** 1 — "Walking Skeleton of the Seat Map" (Nov 11 – Nov 24, 2026) → [`docs/process/sprints/SPRINT-01.md`](docs/process/sprints/SPRINT-01.md)
+- **Sprint:** 2 — "Seat Map & Atomic Holds" (Nov 25 – Dec 8, 2026) → [`docs/process/sprints/SPRINT-02.md`](docs/process/sprints/SPRINT-02.md). Sprint 1 finished 10 of 23 points
 - **Active track:** backend. The frontend F-track (ADR-0006) is done: every ticket through F406 merged by 17 Nov 2026; what is left is in Carried forward in `docs/process/FRONTEND-TICKETS.md`. The frontend changes only after the backend is done (second table in `docs/process/FRONTEND-DEVIATIONS.md`)
 - **Re-plan:** issue #39 (16 Nov 2026) resolved D-1 to D-9 into the backend docs: 60,560 Seats, layout-not-Seats in Postgres, Block strings in Redis, new Tier names, Admission Cap, Sprints 6–8 renumbered
+- **Scope review:** 25 Nov 2026 cut 15 points (265 left to M3) and changed admission (ADR-0009): see *Scope review* in ROADMAP. The pace is decided at the Sprint 2 Review (Dec 8)
 - **Active ticket:** TKT-104 — Seat Map Generator: 120 Blocks, 60,560 Seats, idempotent. Two lessons, one per slice: `TKT-104-1` (the stadium as pure Java), `TKT-104-2` (Base Prices from configuration + storing it once). TKT-103 is done (PR #47)
 - **CI and `main`:** the repo is **public** (TKT-102 Slice 4). Ruleset `main`: PR required, `build` check required, no force push or deletion. Every change to `main` goes through a PR with a green `build`, docs included
 - **Target:** M2 Portfolio MVP by end of Sprint 8 (Mar 2, 2027); **M3 = done** (May 11, 2027) — see ROADMAP
@@ -121,11 +125,11 @@ AssertJ · jqwik · Testcontainers · Docker Compose · Kubernetes · Next.js + 
 |---|---|---|
 | `gateway` | routing, JWT check, Waiting Room, Draw, Admission Token, rate limits, SSE | reactive filter pipeline, Redis only |
 | `identity` | users, fake-OTP Verified Identity, Device, Purchase Limit, JWT | layered MVC |
-| `catalog` | Match, Team, Standings, Importance, weather, live scores | hexagonal + anti-corruption layer |
+| `catalog` | Match, Team, Importance, real fixtures | hexagonal + anti-corruption layer |
 | `inventory` | Seat Map, Block, Seat State, Hold, Run, Allocator, **Pricing**, Quote | DDD, pure domain, Redis+Lua arbiter (no port, ADR-0005) |
 | `ticketing` | Order, Payment, Saga, Outbox, Ticket, Rotating Credential, Scan Ledger | DDD + saga orchestration |
 
-⭐ Stretch (after M3): demand pricing, Resale, PDF tickets, Souvenir, Fraud Ring Detection, Bot Risk.
+⭐ Stretch (after M3): live score, demand pricing, Resale, PDF tickets, Souvenir, Fraud Ring Detection, Bot Risk.
 
 ## Repo map
 

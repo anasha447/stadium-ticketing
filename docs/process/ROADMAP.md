@@ -3,7 +3,8 @@
 Milestones, the sprint calendar, every planned sprint, the stretch goals and the Icebox.
 The current and next sprint are detailed as GitHub Issues (see `sprints/`); the rest are
 titles + points here and get detailed one sprint ahead (rolling wave, HOW-WE-WORK §2).
-Ticket IDs: Sprint N uses `TKT-N01…`, numbered in execution order.
+Ticket IDs: Sprint N used `TKT-N01…` when it was first planned. A ticket keeps its ID when it
+moves to another sprint, so the order is the order of the tables below, not of the numbers.
 
 **Finish line: M3 Production-grade (end of Sprint 13, May 11, 2027).** Everything in
 ⭐ Stretch is optional, picked only if time is left.
@@ -14,35 +15,51 @@ Ticket IDs: Sprint N uses `TKT-N01…`, numbered in execution order.
 
 | Milestone | After sprint | What you can demo | Interview story |
 |---|---|---|---|
-| **M0 Foundation** | 1 (Nov 24) | the 60,560-Seat stadium in Postgres + Redis over HTTP, CI green on every PR | multi-module build, Flyway, Testcontainers, CI, "store the layout, not the Seats" |
-| **M1 Bookable Core** | 3 (Dec 22) | hold 4 adjacent seats with a priced Quote, expiry, race test with one winner | Redis + Lua atomicity, TTL design, pure domain, TDD |
-| **M2 Portfolio MVP** | 8 (Mar 2, stretch Feb 23) | queue → hold → pay → ticket in the browser on the real backend, live seat map | flash crowd, saga, idempotency, outbox |
+| **M0 Foundation** | 2 (Dec 8) | the 60,560-Seat stadium in Postgres + Redis over HTTP, CI green on every PR | multi-module build, Flyway, Testcontainers, CI, "store the layout, not the Seats" |
+| **M1 Bookable Core** | 3 (Dec 22) | hold 4 chosen Seats with a fixed Quote, expiry, race test with one winner | Redis + Lua atomicity, TTL design, pure domain, TDD |
+| **M2 Portfolio MVP** | 8 (Mar 2) | queue → hold → pay → ticket in the browser on the real backend, live seat map | flash crowd, saga, idempotency, outbox |
 | **M3 Production-grade = DONE** | 13 (May 11) | real fixtures, gate scanning, metrics, k6 with 10k admitted Fans and the Waiting Room, Kubernetes, portfolio write-up | observability, load testing, K8s |
+| ⭐ Stretch | 14+ | live score, demand pricing, resale, PDFs, fraud graph, bot risk | event streaming, graph analytics |
 
 **Scale target (re-plan, 2026-11-16):** 60,560 Seats per Match, up to 100,000 Fans in
 the Waiting Room, at most 10,000 admitted at once (DESIGN §1).
-| ⭐ Stretch | 14+ | demand pricing, resale, PDFs, fraud graph, bot risk | event streaming, graph analytics |
 
-**Decision point — Sprint 2 Review (Dec 8):** M2 needs ≈ 190 points in 8 sprints.
-Velocity ≥ 26 → aim for **Feb 23**; ~24 → **Mar 2**; < 22 → move TKT-703 (Price
-Override) after M2 to keep Mar 2. The same Review decides what fills the free points in
-Sprints 7–8.
+**Decision point — Sprint 2 Review (Dec 8).** Sprint 1 finished 10 of 23 points. The dates
+stay. **265 points** are left to M3 in 12 sprints (22 each), **161** of them before M2 in 7
+sprints (23 each). Completed in Sprint 2: **23 or more** → carry on; **21–22** → move TKT-301,
+TKT-302 and TKT-703 after M2 (M2 then needs 145, about 21 each); **below 21** → M2 moves or
+something is cut. Sprints 9–13 have 16 free points for delays.
 
-Already cut from M2 (moved to Sprint 9+): the Football-Data **live** adapter (the demo
-uses fixtures), Importance pricing, live scores and weather, rate limiting, cancelling
-in-flight Orders on `hold.expired` (the saga already rejects an expired Hold).
+Not in M2 (Sprint 9+): the Football-Data **live** adapter (the demo uses fixtures),
+Importance pricing, rate limiting. ⭐ Stretch: the live score and weather. An Order whose Hold
+has expired needs no event: see DESIGN §4.
+
+### Scope review (2026-11-25)
+
+| Change | Points | Why |
+|---|---|---|
+| TKT-702: one choosing clock and three Holds per admission; no Checkout Grant (ADR-0009) | 8 → 5 | same protection, fewer rules; a live Hold already proves the right to pay |
+| TKT-205: no ShedLock | 5 → 3 | `release_hold` lets one pod win; the other changes nothing |
+| TKT-904 dropped | −5 | the saga refuses an expired Hold, and a stale PENDING Order reads as FAILED (TKT-502) |
+| TKT-901 and 902 merged into TKT-901; Standings dropped | 13 → 8 | one daily fixture sync; no screen shows Standings |
+| **Remaining to M3** | **280 → 265** | |
+
+Kept after discussion: Seats together and No-Orphan (301, 302), the pricing rules, Price
+Override, Importance, gate operations, refresh tokens, the metric-driven admission rate, the
+Admin heatmap, and all of Kubernetes. The live score stays in ⭐ Stretch: no screen shows it
+yet. TKT numbers 902 and 904 are not reused.
 
 ## Calendar
 
 | Sprint | Dates | Goal | Milestone |
 |---|---|---|---|
-| 1 | Wed Nov 11 – Tue Nov 24, 2026 | Walking skeleton of the Seat Map | **M0** |
-| 2 | Nov 25 – Dec 8 | Atomic holds | velocity decision |
-| 3 | Dec 9 – Dec 22 | Adjacency, price & events | **M1** |
-| 4 | Dec 23 – Jan 5, 2027 | Catalog core & seat confirmation | |
-| 5 | Jan 6 – Jan 19 | Money path | |
-| 6 | Jan 20 – Feb 2 | Tickets & the edge | |
-| 7 | Feb 3 – Feb 16 | Admission & web app | |
+| 1 | Wed Nov 11 – Tue Nov 24, 2026 | Walking skeleton of the Seat Map | |
+| 2 | Nov 25 – Dec 8 | Seat Map & atomic holds | **M0** + velocity decision |
+| 3 | Dec 9 – Dec 22 | Expiry, price & events | **M1** |
+| 4 | Dec 23 – Jan 5, 2027 | Seats together & catalog core | |
+| 5 | Jan 6 – Jan 19 | Seat confirmation & Orders | |
+| 6 | Jan 20 – Feb 2 | Money path & Tickets | |
+| 7 | Feb 3 – Feb 16 | The edge & admission | |
 | 8 | Feb 17 – Mar 2 | Live & checkout | **M2** |
 | 9 | Mar 3 – Mar 16 | Real data & signals | |
 | 10 | Mar 17 – Mar 30 | Identity & anti-scalping | |
@@ -58,9 +75,9 @@ never squeeze two sprints into one.
 | Epic | Title | Covers |
 |---|---|---|
 | **EP-1** | Platform Foundation | root POM, Compose, `contracts` module, CI |
-| **EP-2** | Match Catalog & Signals | feeds (live + fixture adapters), Importance, live scores, weather |
+| **EP-2** | Match Catalog & Signals | feeds (live + fixture adapters), Importance (⭐ live score, weather) |
 | **EP-3** | Core Booking | Seat Map, Blocks, Seat State, Holds, Allocator, Runs, No-Orphan, expiry, occupancy, confirm |
-| **EP-4** | Pricing & Quotes | tiers, Importance, Time Decay, Group Discount, immutable Quote (⭐ Demand Multiplier) |
+| **EP-4** | Pricing & Quotes | tiers, Price Override, Importance, Time Decay, Group Discount, immutable Quote (⭐ Demand Multiplier) |
 | **EP-5** | Orders, Payments & Tickets | idempotency, Confirmation Saga, Outbox, mock PSP, Ticket issuance |
 | **EP-6** | Access Control & Waiting Room | gateway filters, JWT, Registration Window, Draw, Admission Token, rate limits, SSE |
 | **EP-7** | Identity & Anti-Scalping | fake-OTP Verified Identity, Device binding, Purchase Limit (⭐ Bot Risk, Fraud Ring Detection) |
@@ -73,72 +90,72 @@ never squeeze two sprints into one.
 
 ## Sprint map
 
-### Sprint 1 — Walking Skeleton of the Seat Map · EP-1, EP-3 · 23 pts → M0
+### Sprint 1 — Walking Skeleton of the Seat Map · EP-1, EP-3 · 10 pts
 | Ticket | Title | Pts |
 |---|---|---|
 | TKT-100 | Repository baseline ✅ | 0 |
 | TKT-101 | Walking skeleton: root POM + `inventory` (Web, Actuator) ✅ | 3 |
 | TKT-102 | CI on every pull request ✅ | 2 |
-| TKT-103 | Postgres + Seat Map schema + overselling backstop | 5 |
+| TKT-103 | Postgres + Seat Map schema + overselling backstop ✅ | 5 |
+
+### Sprint 2 — Seat Map & Atomic Holds · EP-1, EP-3 · 24 pts → M0
+| Ticket | Title | Pts |
+|---|---|---|
 | TKT-104 | Seat Map Generator — 120 Blocks, 60,560 Seats, idempotent | 5 |
 | TKT-105 | Seat Map REST API | 3 |
 | TKT-106 | Redis Seat States + Warmup + Occupancy | 5 |
-
-### Sprint 2 — Atomic Holds · EP-3 · 24 pts
-| Ticket | Title | Pts |
-|---|---|---|
 | TKT-201 | Seat State rules + Hold (pure domain) | 3 |
 | TKT-202 | Atomic hold in Redis (Lua) + race tests | 8 |
-| TKT-203 | Release + lazy expiry | 3 |
-| TKT-204 | Hold API: create, get, release, 4-seat cap | 5 |
-| TKT-205 | Hold expiry sweeper (one pod at a time) | 5 |
 
-### Sprint 3 — Adjacency, Price & Events · EP-3, EP-4 · 24 pts → M1
+### Sprint 3 — Expiry, Price & Events · EP-3, EP-4 · 22 pts → M1
 | Ticket | Title | Pts |
 |---|---|---|
-| TKT-301 | Run search + No-Orphan scorer (pure, property-tested) | 5 |
-| TKT-302 | Seats together: ranked candidates held atomically | 8 |
+| TKT-203 | Release + lazy expiry | 3 |
+| TKT-204 | Hold API: create, get, release, 4-seat cap | 5 |
+| TKT-205 | Hold expiry sweeper (safe with several pods) | 3 |
 | TKT-303 | Pure pricing module | 5 |
 | TKT-304 | Immutable Quote with every Hold | 3 |
 | TKT-305 | Kafka + `contracts` + hold lifecycle events | 3 |
 
-### Sprint 4 — Catalog Core & Seat Confirmation · EP-2, EP-3 · 24 pts
+### Sprint 4 — Seats Together & Catalog Core · EP-2, EP-3 · 24 pts
 | Ticket | Title | Pts |
 |---|---|---|
+| TKT-301 | Run search + No-Orphan scorer (pure, property-tested) | 5 |
+| TKT-302 | Seats together: ranked candidates held atomically | 8 |
 | TKT-401 | `catalog` service: Competition, Team, Match + Flyway | 3 |
 | TKT-402 | `MatchFeed` port + fixture adapter (offline, no API key) | 3 |
 | TKT-403 | Match creation + `match.scheduled` via Outbox | 5 |
+
+### Sprint 5 — Seat Confirmation & Orders · EP-3, EP-5 · 24 pts
+| Ticket | Title | Pts |
+|---|---|---|
 | TKT-404 | `inventory` consumes `match.scheduled` → generate + Warmup (idempotent) | 5 |
 | TKT-405 | Confirm sale: `confirm_sold.lua` + Seat Claims + `seat.sold` via Outbox | 8 |
-
-### Sprint 5 — Money Path · EP-3, EP-5 · 24 pts
-| Ticket | Title | Pts |
-|---|---|---|
 | TKT-501 | Unconfirm compensation + backstop test with Redis flushed | 3 |
-| TKT-502 | `ticketing` service + Order aggregate + Flyway | 5 |
-| TKT-503 | Idempotency Key store (replay, 422 on mismatch, concurrent test) | 5 |
+| TKT-502 | `ticketing` service + Order aggregate (a stale PENDING Order reads as FAILED) + Flyway | 5 |
 | TKT-504 | `PaymentGateway` port + mock PSP + Payment Attempts | 3 |
-| TKT-505 | Confirmation Saga: persisted state machine + compensations | 8 |
 
-### Sprint 6 — Tickets & the Edge · EP-5, EP-6, EP-7 · 21 pts
+### Sprint 6 — Money Path & Tickets · EP-5 · 23 pts
 | Ticket | Title | Pts |
 |---|---|---|
+| TKT-503 | Idempotency Key store (replay, 422 on mismatch, concurrent test) | 5 |
+| TKT-505 | Confirmation Saga: reads the Hold and its Quote, persisted state machine + compensations | 8 |
 | TKT-601 | Outbox publisher + `order.confirmed` | 5 |
 | TKT-602 | Ticket issuance + consumer dedupe | 5 |
+
+### Sprint 7 — The Edge & Admission · EP-4, EP-6, EP-7 · 24 pts
+| Ticket | Title | Pts |
+|---|---|---|
 | TKT-603 | `gateway` service: routes to all services | 3 |
-| TKT-604 | `identity`: fake one-time code → Verified Identity → JWT + JWKS, `GET /auth/session`; gateway JWT filter replaces `X-Fan-Id` | 8 |
-
-### Sprint 7 — Waiting Room & Admission · EP-4, EP-6, EP-10 · 19 pts + 5 free
-| Ticket | Title | Pts |
-|---|---|---|
+| TKT-604 | `identity`: fake one-time code → Verified Identity → JWT + JWKS, `GET /auth/session`; gateway JWT filter replaces `X-Fan-Id`; one seeded Admin, `/admin/**` for role ADMIN only | 8 |
 | TKT-701 | Registration Window + Draw, Waiting Room status (four phases) | 5 |
-| TKT-702 | Admission: Admission Cap (10,000 at once, 200/s), 10-min idle rule, 30-min ceiling, Admission Token + Checkout Grant | 8 |
+| TKT-702 | Admission: Admission Cap (10,000 at once, 200/s), 10 minutes to choose (paused during a Hold), 3 Holds per admission, Admission Token (ADR-0009) | 5 |
 | TKT-703 | Price Override per Match and Tier, locked at `bookingOpensAt` | 3 |
-| TKT-704 | Frontend on the real gateway: match pages, stadium, Waiting Room | 3 |
 
-### Sprint 8 — Live & Checkout · EP-6, EP-10 · 17 pts + 7 free → M2
+### Sprint 8 — Live & Checkout · EP-6, EP-10 · 20 pts + 4 free → M2
 | Ticket | Title | Pts |
 |---|---|---|
+| TKT-704 | Frontend on the real gateway: match pages, stadium, Waiting Room | 3 |
 | TKT-801 | Gateway SSE fan-out over Redis pub/sub: `seat-delta` and "now serving" | 8 |
 | TKT-802 | Frontend on the real gateway: Holds, checkout, Tickets | 3 |
 | TKT-803 | End-to-end demo script, portfolio README, k6 smoke (5k VUs) | 3 |
@@ -157,13 +174,11 @@ never squeeze two sprints into one.
 | TKT-804 demo + k6 smoke | TKT-803 | |
 | TKT-1001 fake OTP | mostly TKT-604 | the M2 checkout needs sign-in |
 
-### Sprint 9 — Real Data & Signals · EP-2, EP-4, EP-5 · 23 pts
+### Sprint 9 — Real Data & Signals · EP-2, EP-4 · 13 pts
 | Ticket | Title | Pts |
 |---|---|---|
-| TKT-901 | Football-Data.org live adapter: anti-corruption layer, Resilience4j, ETag | 8 |
-| TKT-902 | Scheduled sync + persisted projection (works when provider is down) | 5 |
+| TKT-901 | Real fixtures: Football-Data.org adapter (anti-corruption layer, Resilience4j, ETag), one daily sync, persisted projection that works when the provider is down | 8 |
 | TKT-903 | Importance calculator → pricing input | 5 |
-| TKT-904 | `hold.expired` consumer cancels in-flight Orders | 5 |
 
 ### Sprint 10 — Identity & Anti-Scalping · EP-7, EP-6 · 20 pts
 | Ticket | Title | Pts |
@@ -263,7 +278,7 @@ changes after the backend is done.
 | STR-04 | Face-value Resale + seat recycling | 8 |
 | STR-05 | Print Credential + `Match.printAllowed` + ID-check prompt | 5 |
 | STR-06 | PDF pipeline: Thymeleaf → MinIO → pre-signed URL | 8 |
-| STR-07 | Live scores in live windows, weather, `match.finished` | 3 |
+| STR-07 | Live score (the free plan's delayed scores + a fixture that plays a Match live), weather, `match.finished`. Needs a place in the frontend; never a paid plan | 3 |
 | STR-08 | Souvenir projection | 5 |
 | STR-09 | Turnstile / proof-of-work at registration | 3 |
 | STR-10 | Fraud Ring Detection: Neo4j model, ingestion, community detection, Admin review queue | 21 (split before starting) |
@@ -290,4 +305,4 @@ changes after the backend is done.
 
 | Sprint | Committed | Completed | Notes |
 |---|---|---|---|
-| 1 | 23 | | baseline sprint — velocity unknown; re-planned from 26 on Nov 16 |
+| 1 | 23 | 10 | TKT-101, 102, 103. TKT-104, 105 and 106 (13) carried over to Sprint 2. Re-planned from 26 on Nov 16 |

@@ -13,7 +13,7 @@ frontend adopts once the backend is done.
 | D-3 | Four **Tiers** per Block; new term **Level** | Adopted, with new names: Club Premium, VIP 1, VIP 2, Standard (GLOSSARY). Tier lives on the Block. Base Price per Tier from config, plus a per-Match Price Override (TKT-703) | ☑ |
 | D-4 | Seat id `<block>-R<row>-<seat>`, e.g. `214-R07-12` | Adopted everywhere; unique per Match, key `(match_id, seat_id)` | ☑ |
 | D-5 | Compact Seat Map (120 Blocks with `rowSeats`) and Seat States (one string per Block, `?blocks=`); problem type names in `lib/api/problem.ts` | Adopted. Redis stores Seat States in that same shape (ADR-0008). All problem types listed in ARCHITECTURE §11, plus `no-run-available` and `price-locked` | ☑ |
-| D-6 | Waiting Room status with four phases, on the stream and at `GET /status`; 403 `not-admitted` on Holds | Adopted (ARCHITECTURE §11, TKT-701/702). `admissionExpiresAt` now moves with the idle rule | ☑ |
+| D-6 | Waiting Room status with four phases, on the stream and at `GET /status`; 403 `not-admitted` on Holds | Adopted (ARCHITECTURE §11, TKT-701/702). `admissionExpiresAt` now moves with the Fan's Holds (ADR-0009) | ☑ |
 | D-7 | One `seat-delta` SSE event `{ state, seatIds }`; full Seat States read on every `open` | Adopted for SSE; Kafka keeps `seat.held`, `seat.released` and `seat.sold` as separate topics. Reconnects and ordering are designed in TKT-801 | ☑ |
 | D-8 | `POST /orders` → 401 `not-signed-in`, 409 `order-exists` with `orderId` | Adopted (ARCHITECTURE §11). The one-time code moved to TKT-604 so the M2 checkout can sign in | ☑ |
 | D-9 | Occupancy carries counters per Block (`blocks: { "101": {available, held, sold} }`) for the Tier list and "seats left" | Adopted: the same scripts keep per-Block counters (DATA-MODEL §1, TKT-106) | ☑ |
@@ -25,7 +25,8 @@ Decided on 16 Nov 2026; nothing here changes in `frontend/` until the backend is
 | What | Why | Where |
 |---|---|---|
 | Tier names become `CLUB_PREMIUM`, `VIP_1`, `VIP_2`, `STANDARD` (were Club Premium, Category 1, 2, 3) | the new names in GLOSSARY | `lib/domain/types.ts`, `tierOf`, the Tier legend and its colours, mock tests |
-| "Time left to choose": show `admissionExpiresAt` on the stadium page, warn at 1 minute, back to the Waiting Room at zero | the 10-minute idle rule and 30-minute ceiling (DESIGN §1) | stadium page, mock Waiting Room |
+| "Time left to choose": show `admissionExpiresAt` on the stadium page, warn at 1 minute, back to the Waiting Room at zero | ten minutes to choose, paused during a Hold (DESIGN §1, ADR-0009) | stadium page, mock Waiting Room |
+| Show the Holds left (three per admission) and handle 403 `hold-limit` | ADR-0009 | "Your seats" drawer, `lib/api/problem.ts`, mock Waiting Room |
 | "Pick seats together" calls `mode=ADJACENT` instead of choosing in the browser | the server picks and holds atomically and avoids Orphans | `lib/booking/selection.ts`, TKT-802 |
 | A Seat can show `H` for up to ~2 s after its Hold expired | the read path no longer applies lazy expiry (ADR-0008) | nothing to change; noted so it is not reported as a bug |
 | Bought Tickets count towards four Seats per Match only in the UI until TKT-1003 | the backend cap counts live Holds until the Purchase Limit ledger exists | nothing to change before Sprint 10 |

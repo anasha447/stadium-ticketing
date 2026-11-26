@@ -33,20 +33,27 @@ Four layers, outermost first:
      Hikari saturation, TKT-1202), and only while fewer than 10,000 hold a live
      admission. The count protects the system; the rate protects the moment, so the
      stadium page fills to 10,000 in about 50 s instead of one.
-   - **How long an admission lasts.** 10 minutes while the Fan has no live Hold. A Hold
-     stops that clock, and the Hold's own 8 minutes count instead. If the Hold ends
-     without an Order (it ran out, or the Fan let it go), the 10 minutes start again.
-     An admission never lasts more than **30 minutes** in all, and an Order CONFIRMED ends
-     it at once. A Fan whose admission ends goes back to `NOT_JOINED`; joining again puts
-     them at the back. So nobody can camp on one of the 10,000 places.
+   - **How long an admission lasts (ADR-0009).** A Fan gets **10 minutes to choose** and
+     **three Holds**. The 10 minutes pause while a Hold is live, and every Hold gets its own
+     fresh 8 minutes to pay. If the Hold is released or runs out, its Seats are free and the
+     10 minutes continue from where they paused. The admission ends when the choosing time
+     is used up, when the third Hold ends without an Order, or at once when an Order is
+     CONFIRMED. The longest possible stay is 10 + 3 × 8 = **34 minutes**, so nobody can camp
+     on one of the 10,000 places. Afterwards the Fan is `NOT_JOINED`; joining again puts them
+     at the back, with a new 10 minutes and three new Holds.
+     - Nothing is really paused: the gateway keeps one end time per Fan. A Hold made adds the
+       Hold's time, a Hold released early takes the unused part back, a Hold that runs out
+       changes nothing. With no Holds left, the end time is the end of the last live Hold.
+     - Only a Hold that succeeded counts. A lost race (409) and a declined card do not. Two
+       live Holds at once count as two. A fourth is 403 `hold-limit`.
    - **One number for everyone.** The Draw fixes each Fan's drawn position once. After
      that only "now serving up to place N" moves, and it only goes up. The gateway
      publishes N over Redis pub/sub and writes the same tiny message on every open
      stream; each Fan's place is `drawnPosition − N`. 100,000 waiting Fans cost one
      broadcast per change, not 100,000 different messages.
-   - The token is required for `POST /matches/{m}/holds`. A successful Hold returns a
-     **checkout grant** bound to `holdId` that expires with the Hold; `POST /orders`
-     requires the grant, not the token. **(RF-07)**
+   - The token is required for `POST /matches/{m}/holds`. `POST /orders` needs no second
+     pass: it needs the Fan's own live Hold, which `inventory` checks (§4). **(RF-07,
+     simplified by ADR-0009)**
    - About 24,000 buyers (60,560 Seats at ~2.5 each) clear in about 10 minutes when
      10,000 shop at a time and each takes ~4 minutes.
    - The Draw removes the bot advantage of being fastest at T-0.
@@ -58,7 +65,7 @@ Four layers, outermost first:
      This is how Ticketmaster's Smart Queue and the UEFA/FIFA ticket ballots work.
      A weighted Draw (members or loyal Fans first) is a possible extension (Icebox).
 2. **Read path never touches the write path.** Match lists, seat-map snapshots,
-   standings, weather and scores come from Redis/CDN with stale-while-revalidate.
+   and (⭐) weather and scores come from Redis/CDN with stale-while-revalidate.
    Seat States are read as they are stored, one string per Block (ADR-0008), and
    changes reach browsers as **`seat-delta` events over SSE**, never polling.
 3. **Bulkheads and deliberate scarcity.** Resilience4j rate limiter + bulkhead per route;
@@ -98,13 +105,15 @@ Four layers, outermost first:
    (`GET seat-states`) shows such a Seat as `H` until the sweeper frees it, about 2 s
    later: a late colour, never a wrong sale (ADR-0008).
 2. **Active release (UX).** ZSET `match:{m}:holds:expiring` scored by expiry epoch.
-   A sweeper (1 s tick, one pod via ShedLock) runs `release_hold` for expired members and
-   emits `hold.expired` → seats turn green in every browser within ~1 s.
+   A sweeper (1 s tick, on every pod) runs `release_hold` for expired members. The script is
+   atomic and idempotent: the pod that gets `{1}` emits `hold.expired` → seats turn green in
+   every browser within ~1 s; a pod that gets `{0}` does nothing. No distributed lock needed.
    Keyspace notifications are best-effort, so they are not used.
-3. **`hold.expired` on Kafka** → `ticketing` cancels any in-flight Order.
+3. **The Order follows the same lazy rule.** An unpaid Order is not cancelled by an event;
+   it reads as FAILED once its Hold has expired (§4).
 
 Occupancy counters are accurate to within one sweep tick. **(RF-16)**
-TTL ~8 min with a visible countdown; one extension only if no one else is queued for those seats.
+TTL 8 min with a visible countdown. (One extension is an idea in the Icebox.)
 
 ## 4. Duplicate payments — structurally impossible
 
@@ -122,7 +131,8 @@ TTL ~8 min with a visible countdown; one extension only if no one else is queued
 ```
  ticketing                         inventory                  identity
  ─────────                         ─────────                  ────────
- 1. create Order (PENDING)
+ 1. read Hold + Quote ───────────▶ this Fan's live Hold, or 404
+    create Order (PENDING)
  2. reserve Purchase Limit ─────────────────────────────────▶ reserve (idempotent on orderId)   [RF-11]
  3. authorize payment (PSP, idem key)
  4. confirm seats ───────────────▶ Lua confirm_sold (H→S)
@@ -138,6 +148,15 @@ TTL ~8 min with a visible countdown; one extension only if no one else is queued
 | 3 (declined) | release limit; Order stays PENDING for a retry attempt while the Hold lives |
 | 4 (hold expired / index fired) | void authorization, release limit, Order → FAILED |
 | 5 | `unconfirm` seats (claim → CANCELLED, seat → A), void, release limit |
+
+**Where the price comes from.** Step 1 reads the Hold, with its Quote, from `inventory` as
+that Fan. The Order copies the Quote's amounts (ADR-0002) and the Hold's `expiresAt`. A Hold
+that is not the Fan's own answers 404, and `confirm_sold` checks the Fan once more, so a
+stolen `holdId` buys nothing.
+
+**An Order left PENDING** (a declined card, then nothing) reads as FAILED once its
+`hold_expires_at` has passed and no Payment Attempt is in progress. No event and no job:
+the same lazy idea as Holds (§3), and step 4 refuses an expired Hold anyway.
 
 Capture happens only in step 5, so **"charged but no ticket" cannot occur.**
 The saga state is persisted (`saga_instances`) so a crashed pod resumes, not restarts.
