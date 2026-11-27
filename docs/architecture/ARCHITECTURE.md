@@ -271,6 +271,7 @@ Every error is a `ProblemDetail`; the frontend reads `type`, never the status al
 | `/problems/purchase-limit` | 422 | the Fan would hold more than 4 Seats | `currentSeats` | TKT-204 |
 | `/problems/hold-expired` | 404 / 409 | the Hold ran out | — | TKT-204, TKT-505 |
 | `/problems/no-run-available` | 409 | no Seats together left for `mode=ADJACENT` | — | TKT-302 |
+| `/problems/seat-map-exists` | 409 | `POST /admin/matches/{matchId}/seatmap` for a Match that already has one | — | TKT-105 |
 | `/problems/not-found` | 404 | Match, Seat Map, Hold or Order not found (or not yours) | — | TKT-105 |
 | `/problems/booking-not-open` | 403 | before `bookingOpensAt` | `bookingOpensAt` | TKT-702 |
 | `/problems/not-admitted` | 403 | `POST …/holds` without a live admission | — | TKT-702 |

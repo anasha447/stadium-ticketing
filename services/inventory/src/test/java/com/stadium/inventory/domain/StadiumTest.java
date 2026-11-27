@@ -61,4 +61,21 @@ class StadiumTest {
         assertThat(block(id).position()).isEqualTo(position);
         assertThat(block(id).side()).isEqualTo(side);
     }
+
+    @ParameterizedTest
+    @CsvSource({
+            "206, CLUB_PREMIUM", "202, VIP_1", "203, CLUB_PREMIUM",
+            "210, CLUB_PREMIUM", "211, VIP_1", "214, VIP_2",
+            "101, VIP_2", "103, VIP_1", "117, STANDARD",
+            "301, VIP_2", "306, VIP_2", "317, STANDARD"})
+    void tierFollowsThePosition(String id, Tier tier) {
+        assertThat(block(id).tier()).isEqualTo(tier);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CLUB_PREMIUM, 16", "VIP_1, 24", "VIP_2, 48", "STANDARD, 32"})
+    void hasThisManyBlocksOfEachTier(Tier tier, int blocks) {
+        assertThat(seatMap.blocks()).filteredOn(b -> b.tier() == tier).hasSize(blocks);
+    }
+
 }

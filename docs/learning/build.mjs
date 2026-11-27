@@ -228,7 +228,11 @@ const data = { built: new Date().toISOString().slice(0, 16).replace("T", " "), l
 const tour = await import(pathToFileURL(join(here, "system-tour.mjs")).href);
 const ticketInfo = {};
 for (const s of sprints) for (const t of s.tickets) ticketInfo[t.id] = { title: t.title, pts: +t.pts || 0, status: t.status, sprint: s.n };
-data.system = { ...tour, ticketInfo };
+const how = await import(pathToFileURL(join(here, "how-it-works.mjs")).href);
+const interview = await import(pathToFileURL(join(here, "interview.mjs")).href);
+data.system = { ...tour, ticketInfo, rules: how.rules, interview: { kinds: interview.kinds, sets: interview.sets } };
+for (const r of how.rules) if (!ticketInfo[r.ticket]) console.warn(`how-it-works: "${r.id}" names ${r.ticket}, which is not in the roadmap`);
+for (const s of interview.sets) if (!ticketInfo[s.ticket]) console.warn(`interview: ${s.ticket} is not in the roadmap`);
 for (const step of [...tour.steps, ...tour.branches.flatMap((b) => b.steps)])
   for (const id of step.tickets) if (!ticketInfo[id]) console.warn(`system-tour: step "${step.id}" names ${id}, which is not in the roadmap`);
 const articles = lessons.map((l) => `<article class="lesson" id="lesson-${l.id}" data-id="${l.id}" hidden>

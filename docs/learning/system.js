@@ -245,13 +245,135 @@ ${Object.entries(area).map(([a, v]) => `<div class="prog-row"><strong>${esc(a)}<
 function bindStadium() { $$("#stadium .blk").forEach((r) => r.addEventListener("click", () => { blockPick = r.dataset.block; $("#stadium").innerHTML = stadiumSvg(); bindStadium(); $("#block-detail").innerHTML = blockDetail(); bindCalc(); })); }
 function bindCalc() { ["#calc-row", "#calc-seat"].forEach((s) => $(s).addEventListener("input", calc)); calc(); }
 
+// ── page: How it works (how-it-works.mjs) ──────────────────────────────────
+const LEVEL_BY = Object.fromEntries(LEVELS.map((L) => [L.level, L]));
+const levelOptions = (sel) => LEVELS.map((L) => `<option${L.level === sel ? " selected" : ""}>${L.level}</option>`).join("");
+const tryForms = {
+  id: (k) => `<div class="calc"><label>Level <select id="${k}-lv">${levelOptions("CLUB")}</select></label><label>position <input id="${k}-pos" type="number" min="0" max="39" value="13"></label></div>`,
+  rows: (k) => `<div class="calc"><label>Level <select id="${k}-lv">${levelOptions("CLUB")}</select></label><label>Row (R01 = 1) <input id="${k}-row" type="number" min="1" value="7"></label></div>`,
+  side: (k) => `<div class="calc"><label>position <input id="${k}-pos" type="number" min="0" max="39" value="13"></label></div>`,
+  tier: (k) => `<div class="calc"><label>Level <select id="${k}-lv">${levelOptions("CLUB")}</select></label><label>position <input id="${k}-pos" type="number" min="0" max="39" value="5"></label></div>`,
+  offset: (k) => `<div class="calc"><label>Seat id <input id="${k}-id" type="text" value="214-R07-12" style="width:120px"></label></div>`,
+};
+const two = (n) => String(n).padStart(2, "0");
+const tryRun = {
+  id(k) {
+    const L = LEVEL_BY[$(`#${k}-lv`).value], p = +$(`#${k}-pos`).value;
+    if (!(p >= 0 && p <= 39)) return "position must be 0 … 39";
+    return `String.format("%d%02d", ${L.p}, ${p} + 1)\n  = "${L.p}" + "${two(p + 1)}"\n  = "${L.p}${two(p + 1)}"`;
+  },
+  rows(k) {
+    const L = LEVEL_BY[$(`#${k}-lv`).value], r = +$(`#${k}-row`).value;
+    if (!(r >= 1 && r <= L.rows)) return `${L.level} has ${L.rows} Rows (R01 … R${two(L.rows)})`;
+    const i = r - 1, g = L.b - L.f, exact = L.f + (g * i) / (L.rows - 1), cut = Math.trunc((g * i) / (L.rows - 1));
+    return `R${two(r)} is row ${i} in the formula (counted from 0)\n  ${L.f} + (double) ${g} × ${i} / ${L.rows - 1}\n  = ${exact.toFixed(2)}  → round → ${Math.round(exact)} Seats\n\nwith int / int: ${g} × ${i} / ${L.rows - 1} = ${cut} → ${L.f + cut} Seats` +
+      (L.f + cut !== Math.round(exact) ? "   ❌ one Seat lost" : "   (the same here, by luck)");
+  },
+  side(k) {
+    const p = +$(`#${k}-pos`).value;
+    if (!(p >= 0 && p <= 39)) return "position must be 0 … 39";
+    let start = 0, out = `sideOf(${p})\n`;
+    for (const [side, len] of SIDES) {
+      if (p < start + len) return out + `  ${side.padEnd(5)}? ${p} < ${start} + ${len} ? yes → ${side}, index ${p} − ${start} = ${p - start}, length ${len}`;
+      out += `  ${side.padEnd(5)}? ${p} < ${start} + ${len} ? no  → start = ${start + len}\n`;
+      start += len;
+    }
+    return out;
+  },
+  tier(k) {
+    const lv = $(`#${k}-lv`).value, p = +$(`#${k}-pos`).value;
+    if (!(p >= 0 && p <= 39)) return "position must be 0 … 39";
+    const { side, index, len } = sideOf(p), long = side === "WEST" || side === "EAST", end = index < 2 || index >= len - 2;
+    const t = tierOf(lv, p);
+    return `Block ${LEVEL_BY[lv].p}${two(p + 1)}: ${side}, index ${index} of ${len}\n  ${long ? (end ? "long side, one of the two at an end" : "long side, the middle") : "behind a goal"}\n  ${lv} → ${t} (${TIER_NAME[t]}, ${PRICE[t]} EUR)`;
+  },
+  offset(k) {
+    const id = $(`#${k}-id`).value.trim(), m = /^([1-3][0-9]{2})-R([0-9]{2})-([0-9]{2})$/.exec(id);
+    if (!m) return `contains("${id}") → false\n  not the one spelling: <block>-R<2 digits>-<2 digits>`;
+    const b = BLOCKS.find((x) => x.id === m[1]), r = +m[2], s = +m[3];
+    if (!b) return `contains("${id}") → false\n  there is no Block ${m[1]}`;
+    if (r < 1 || r > b.rowSeats.length) return `contains("${id}") → false\n  Block ${b.id} has ${b.rowSeats.length} Rows`;
+    if (s < 1 || s > b.rowSeats[r - 1]) return `contains("${id}") → false\n  Row ${r} has ${b.rowSeats[r - 1]} Seats (it is rowSeats[${r - 1}])`;
+    const front = b.rowSeats.slice(0, r - 1), sum = front.reduce((a, x) => a + x, 0);
+    return `contains("${id}") → true\noffsetOf("${id}")\n  = Seats in the Rows in front + (Seat − 1)\n  = ${front.length ? front.join(" + ") + (front.length > 1 ? " = " + sum : "") : "0"} + ${s - 1}\n  = ${sum + s - 1}   → letter ${sum + s - 1} of match:{1}:states:${b.id} (${seatsOf(b)} letters)`;
+  },
+};
+function renderRules() {
+  const R = SYS.rules || [];
+  $("#sys-rules").innerHTML = `
+<div class="sys-card"><h2>How it works</h2>
+<p class="sys-lead">Every rule of the domain on one card: in brief, a picture, a worked example with real numbers, and the usual mix-ups. Cards marked <em>next</em> are rules you build later in the ticket. Where it helps, try the rule yourself.</p>
+<div class="vis-toc">${R.map((r) => `<a class="chip" href="#system/rules/${r.id}">${esc(r.title)}</a>`).join("")}</div></div>
+${R.map((r) => `<div class="sys-card rule" id="rule-${r.id}">
+<p class="eyebrow">${pill(r.ticket)} ${r.built === true ? `<span class="state-tag built">built</span>` : `<span class="state-tag next">next: ${esc(r.built)}</span>`} · <code>${esc(r.where)}</code></p>
+<h2>${esc(r.title)}</h2>
+<p class="rule-brief">${fmt(r.brief)}</p>
+<p class="rule-pic">💡 ${fmt(r.picture)}</p>
+<div class="code"><span class="lang">example</span><pre><code>${esc(r.example)}</code></pre></div>
+${r.mixups.length ? `<ul class="rule-mix">${r.mixups.map((m) => `<li>⚠️ ${fmt(m)}</li>`).join("")}</ul>` : ""}
+${r.try ? `<div class="rule-try"><strong>Try it</strong>${tryForms[r.try]("t-" + r.id)}<div class="calc-out" id="t-${r.id}-out"></div></div>` : ""}
+</div>`).join("")}`;
+  R.filter((r) => r.try).forEach((r) => {
+    const k = "t-" + r.id, run = () => { $(`#${k}-out`).textContent = tryRun[r.try](k); };
+    $$(`#rule-${r.id} input, #rule-${r.id} select`).forEach((el) => el.addEventListener("input", run));
+    run();
+  });
+}
+
+// ── Review › Interview (interview.mjs) ─────────────────────────────────────
+const IV = SYS.interview || { kinds: {}, sets: [] };
+const ivKey = (t, i) => `iv:${t}:${i}`;
+function renderInterview(ticket, openIndex) {
+  const sets = IV.sets;
+  if (!sets.length) { $("#review-interview").innerHTML = "<p class='empty'>No questions yet.</p>"; return; }
+  const set = sets.find((s) => s.ticket === ticket) || sets.find((s) => info(s.ticket).status === "in-progress") || sets[sets.length - 1];
+  const known = (s) => s.questions.filter((_, i) => store.get(ivKey(s.ticket, i)) === "knew").length;
+  $("#review-interview").innerHTML = `
+<h2>Interview practice</h2>
+<p class="empty">Likely questions about what each ticket built, written from the lessons and the official docs. They are <strong>not</strong> a list from any company. Answer out loud or on paper <strong>first</strong>, then open the model answer and mark it honestly. Your marks stay in this browser only.</p>
+<div class="vis-toc">${sets.map((s) => `<a class="chip${s === set ? " on" : ""}" href="#review/interview/${s.ticket}">${s.ticket} · ${known(s)}/${s.questions.length} known</a>`).join("")}</div>
+<h3>${esc(set.ticket)} — ${esc(set.title)}</h3>
+${set.questions.map((q, i) => {
+  const mark = store.get(ivKey(set.ticket, i)), open = i === openIndex;
+  return `<div class="quiz iv" data-t="${set.ticket}" data-i="${i}">
+<p class="quiz-from"><span class="kind ${q.kind}">${esc(IV.kinds[q.kind] || q.kind)}</span>${q.after ? ` · <em>after ${esc(q.after)}</em>` : ""}${mark ? ` · <span class="mark ${mark}">${mark === "knew" ? "✓ I knew it" : "↺ not yet"}</span>` : ""}</p>
+<p class="quiz-q">${i + 1}. ${fmt(q.q)}</p>
+<button type="button" class="btn ghost iv-show"${open ? " hidden" : ""}>Show the model answer</button>
+<div class="iv-a"${open ? "" : " hidden"}><p>${fmt(q.a)}</p><p><button type="button" class="btn iv-mark" data-m="knew">I knew it</button> <button type="button" class="btn ghost iv-mark" data-m="not">Not yet</button></p></div>
+</div>`;
+}).join("")}`;
+}
+document.addEventListener("click", (e) => {
+  const show = e.target.closest(".iv-show");
+  if (show) { show.hidden = true; show.nextElementSibling.hidden = false; return; }
+  const m = e.target.closest(".iv-mark"); if (!m) return;
+  const box = m.closest(".iv");
+  store.set(ivKey(box.dataset.t, box.dataset.i), m.dataset.m);
+  renderInterview(box.dataset.t, +box.dataset.i);
+});
+window.showReview = (page = "quiz", arg) => {
+  if (page !== "interview") page = "quiz";
+  $$("[data-rpage]").forEach((a) => a.classList.toggle("on", a.dataset.rpage === page));
+  $("#review-quiz").hidden = page !== "quiz";
+  $("#review-interview").hidden = page !== "interview";
+  if (page === "interview") renderInterview(arg);
+  store.set("rev", "review/" + page + (arg ? "/" + arg : ""));
+  window.scrollTo(0, 0);
+};
+
 // ── routing inside the tab: #system/architecture · #system/sim/7 · #system/sim/taken.12 · #system/visuals/stadium
 let visualsDrawn = false;
 window.showSystem = (page = "architecture", arg) => {
-  if (!["architecture", "sim", "visuals"].includes(page)) page = "architecture";
+  if (!["architecture", "sim", "visuals", "rules"].includes(page)) page = "architecture";
   $$(".sys-nav a").forEach((a) => a.classList.toggle("on", a.dataset.page === page));
   $$(".sys-page").forEach((p) => p.hidden = p.id !== "sys-" + page);
   if (page === "architecture") renderArchitecture();
+  if (page === "rules") {
+    if (!$("#sys-rules").innerHTML) renderRules();
+    store.set("sys", "system/rules");
+    const el = arg && document.getElementById("rule-" + arg);
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  }
   if (page === "sim") {
     const [b, num] = (arg || "1").includes(".") ? arg.split(".") : [null, arg || "1"];
     const branch = BR[b] ? b : null, max = path(branch).length;
@@ -277,5 +399,5 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") go(simAt.n + 1);
   if (e.key === "ArrowLeft") go(simAt.n - 1);
 });
-if (location.hash.startsWith("#system")) route();
+if (location.hash.startsWith("#system") || location.hash.startsWith("#review")) route();
 })();

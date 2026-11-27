@@ -195,10 +195,12 @@ details.ticket[open] > summary .ticket-row::after { content: "▾"; }
         <a href="#system/architecture" data-page="architecture">Architecture</a>
         <a href="#system/sim/1" data-page="sim">Simulation</a>
         <a href="#system/visuals" data-page="visuals">Visuals</a>
+        <a href="#system/rules" data-page="rules">How it works</a>
       </nav>
       <div class="sys-page" id="sys-architecture"></div>
       <div class="sys-page" id="sys-sim" hidden></div>
       <div class="sys-page" id="sys-visuals" hidden></div>
+      <div class="sys-page" id="sys-rules" hidden></div>
     </section>
     <section class="panel concepts" data-panel="concepts" hidden>
       <h2>Concept index</h2>
@@ -206,11 +208,18 @@ details.ticket[open] > summary .ticket-row::after { content: "▾"; }
       <ul id="concept-list"></ul>
     </section>
     <section class="panel review" data-panel="review" hidden>
+      <nav class="sys-nav" aria-label="Review">
+        <a href="#review/quiz" data-rpage="quiz">Quiz</a>
+        <a href="#review/interview" data-rpage="interview">Interview</a>
+      </nav>
+      <div id="review-quiz">
       <h2>Review</h2>
       <p class="empty">A mixed round of questions from every lesson so far. Answer from memory first — the effort is what makes it stick. Best done once a week.</p>
       <p class="review-meta" id="review-meta"></p>
       <div id="review-round"></div>
       <p class="review-actions"><button type="button" class="btn" id="review-new">New round</button> <span id="review-score"></span></p>
+      </div>
+      <div id="review-interview" hidden></div>
     </section>
     <section class="panel notes" data-panel="notes" hidden>
 <!--__NOTES__-->
@@ -264,6 +273,7 @@ const setHash = h => { try { history.replaceState(null, "", "#" + h); } catch {}
 $$(".tab").forEach(t => t.onclick = () => {
   if (t.dataset.tab === "lessons") { setHash(store.get("last") || ""); route(store.get("last") || ""); }
   else if (t.dataset.tab === "system") { const h = store.get("sys") || "system/architecture"; setHash(h); route(h); }
+  else if (t.dataset.tab === "review") { const h = store.get("rev") || "review/quiz"; setHash(h); route(h); }
   else { if (t.dataset.tab === "sprints") setHash("sprints"); showTab(t.dataset.tab); }
 });
 
@@ -271,6 +281,7 @@ $$(".tab").forEach(t => t.onclick = () => {
 function route(hash) {
   const [id, anchor, extra] = decodeURIComponent(typeof hash === "string" ? hash : location.hash.slice(1)).split("/");
   if (id === "system") { showTab("system"); window.showSystem?.(anchor, extra); return; }
+  if (id === "review") { showTab("review"); window.showReview?.(anchor, extra); return; }
   if (id === "sprints") {
     showTab("sprints");
     const el = anchor && document.getElementById("ticket-" + anchor);

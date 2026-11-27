@@ -80,7 +80,8 @@ Anas says: **"Start TKT-###."** Claude then:
    | **Slices → numbered steps** | `### Slice N`, then `#### Step N — …`; steps are numbered across the whole lesson |
    | **What and why** | every step opens with one to three sentences: what this step adds and why it is needed now |
    | **On paper first** | where the step has logic, a worked example with real numbers to do by hand before coding |
-   | **Stuck? A bigger hint** | an optional `<details>` box under the nudges: the shape of the solution, never the solution |
+   | **Stuck? A bigger hint** | an optional `<details>` box under the nudges: the shape of the solution |
+   | **🔓 Solution** (added 2026-11-26) | every green step ends with a closed `<details>` box holding the full code for that step, a "Line / Why" table, and nothing from later steps. The code is the reference solution Claude ran green before publishing the lesson. Anas opens it only after his own try |
    | **Code in the step** | starter code, skeletons, config and terminal commands go in the step that needs them, never in a hints section |
    | **File tree** | whenever a file or folder is created, a tree from the repo root with `← new` marks |
    | **⚠️ Warning blocks** | `> ⚠️ **Warning — …**` for environment traps (Windows vs Linux, caches, indentation), placed **before** the step where the mistake happens |
@@ -145,12 +146,19 @@ Rules:
 
 #### 1.1 The hint ladder (when Anas is stuck)
 
-Claude climbs **one rung at a time** and waits:
-1. **Nudge** — a question pointing at the right area.
-2. **Pointer** — name the API, command or concept.
-3. **Skeleton** — signatures and comments, empty bodies.
-4. **Partial** — the tricky 3–5 lines with blanks.
-5. **Full** — only if rung 4 fails or Anas asks; Anas re-types it and explains each line.
+Claude climbs **one rung at a time** and waits (tightened 2026-11-26: in TKT-104 the
+code came too early, and Anas felt he understood about half of it):
+1. **Picture** — the rule in plain words and a traced example with real numbers, like the
+   "On paper first" boxes. Often this is all that's needed.
+2. **Nudge** — a question pointing at the right area.
+3. **Pointer** — name the API, command or concept.
+4. **Pseudo-code** — the steps in words, or a skeleton with signatures and empty bodies.
+5. **Partial** — the tricky 3–5 lines, with **one key line left for Anas**.
+6. **Full** — the step's closed 🔓 Solution box, opened after Anas has tried. Anas
+   re-types it and explains each line back.
+
+After every green step Anas writes three lines in his own words: what the method does,
+and why. If he can't, that's the next thing to explain, before the commit.
 
 The ladder is for the logic Anas writes. Git commands, config and starter code are
 not laddered: they are in the lesson step already.
@@ -188,6 +196,15 @@ Claude does not jump to the fix. It asks: 1. What did you expect? 2. What happen
    Claude updates `docs/learning/system-tour.mjs` (the site's **System** tab: architecture,
    the purchase simulation, the visuals) in the same commit, so the simulation never
    shows an old design. Ticket statuses there update by themselves from the roadmap.
+5. Claude updates the two practice pages of the site:
+   - `docs/learning/how-it-works.mjs` (System › How it works): one card per domain rule
+     the ticket built (in brief, a picture, a worked example, the usual mix-ups, a "try
+     it" box where it helps). A card is added when its ticket starts and marked built
+     when the code exists.
+   - `docs/learning/interview.mjs` (Review › Interview): 8–12 likely questions about what
+     the ticket built (explain your code, why this not that, change it live, find the
+     bug, behind the scenes), each with a short model answer. Written from the lesson
+     and the official docs in RESOURCES, never presented as a real company's list.
 
 **Interview question:** once per sprint, at the Sprint Review — Anas answers in writing,
 Claude gives a model answer to compare.

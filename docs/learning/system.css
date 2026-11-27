@@ -141,3 +141,21 @@
   .sim-grid, .stadium-wrap { grid-template-columns: minmax(0, 1fr); }
   .sys-card { padding: 18px 16px; }
 }
+
+/* How it works and Interview */
+.state-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.state-tag.built { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--surface)); }
+.state-tag.next { color: var(--muted); background: var(--surface-2); }
+.rule-brief { font-size: 17px; }
+.rule-pic { color: var(--muted); }
+.rule-mix { padding-left: 4px; list-style: none; margin: 8px 0; }
+.rule-mix li { margin: 4px 0; }
+.rule-try { margin-top: 10px; padding: 12px 14px; border-radius: 10px; border: 1px dashed var(--border); }
+.rule-try select { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); }
+.vis-toc a.chip { text-decoration: none; }
+a.chip.on { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.kind { font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--info); }
+.kind.why { color: var(--accent); } .kind.change { color: var(--ok); } .kind.bug { color: #d64545; } .kind.concept { color: var(--muted); }
+.iv .btn { font-size: 14px; padding: 6px 12px; }
+.iv-a { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px; }
+.mark.knew { color: var(--ok); font-weight: 700; } .mark.not { color: var(--accent); font-weight: 700; }
