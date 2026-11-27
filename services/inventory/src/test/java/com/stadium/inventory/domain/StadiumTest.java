@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class StadiumTest {
 
@@ -23,6 +24,20 @@ class StadiumTest {
 
     private Block block(String id) {
         return seatMap.blocks().stream().filter(b -> b.id().equals(id)).findFirst().orElseThrow();
+    }
+
+
+    @ParameterizedTest
+    @ValueSource(strings = {"214-R07-12", "101-R01-01", "101-R01-18", "101-R24-24", "340-R28-30"})
+    void containsARealSeat(String seatId) {
+        assertThat(seatMap.contains(seatId)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"214-R13-01", "101-R01-19", "999-R01-01", "214-R00-01", "214-R07-00",
+            "214-R07-5", "214-R7-05", "W-S03-R07-12", "214-R07-12 ", "214-R07-12\n", ""})
+    void doesNotContain(String seatId) {
+        assertThat(seatMap.contains(seatId)).isFalse();
     }
 
     @Test
@@ -104,4 +119,5 @@ class StadiumTest {
     void sameStadiumEveryTime() {
         assertThat(Stadium.seatMapFor(1, PRICES).blocks()).isEqualTo(seatMap.blocks());
     }
+
 }
