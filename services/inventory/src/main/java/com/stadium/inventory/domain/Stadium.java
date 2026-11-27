@@ -46,7 +46,7 @@ public final class Stadium {
                 SidePlace place = sideOf(position);
                 Tier tier = tierOf(shape.level(), place);
                 place = sideOf(position);
-                blocks.add(new Block(id, shape.level(), position, place.side(), tier, null, rowSeatsOf(shape)));
+                blocks.add(new Block(id, shape.level(), position, place.side(), tier, basePrices.get(tier), rowSeatsOf(shape)));
             }
         }
         return new SeatMap(matchId, blocks);

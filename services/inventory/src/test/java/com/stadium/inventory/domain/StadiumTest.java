@@ -77,5 +77,9 @@ class StadiumTest {
     void hasThisManyBlocksOfEachTier(Tier tier, int blocks) {
         assertThat(seatMap.blocks()).filteredOn(b -> b.tier() == tier).hasSize(blocks);
     }
-
+    @ParameterizedTest
+    @CsvSource({"206, 650.00", "202, 320.00", "214, 180.00", "117, 90.00"})
+    void everyBlockCarriesTheBasePriceOfItsTier(String id, BigDecimal price) {
+        assertThat(block(id).basePrice()).isEqualByComparingTo(price);
+    }
 }
