@@ -4,6 +4,10 @@ import java.util.List;
 
 public record SeatMap(long matchId, List<Block> blocks) {
 
+    public SeatMap {
+        blocks = List.copyOf(blocks);
+    }
+
     public int seatCount() {
         return blocks.stream().mapToInt(Block::seatCount).sum();
 

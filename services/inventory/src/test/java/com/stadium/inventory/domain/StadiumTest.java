@@ -3,6 +3,8 @@ package com.stadium.inventory.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -81,5 +83,25 @@ class StadiumTest {
     @CsvSource({"206, 650.00", "202, 320.00", "214, 180.00", "117, 90.00"})
     void everyBlockCarriesTheBasePriceOfItsTier(String id, BigDecimal price) {
         assertThat(block(id).basePrice()).isEqualByComparingTo(price);
+    }
+
+    @Test
+    void keepsItsOwnCopyOfTheRows() {
+        // 1. Create a MUTABLE list (ArrayList) with [22, 23]
+        List<Integer> rows = new ArrayList<>(List.of(22, 23));
+
+        // 2. Pass that mutable list into Block
+        Block block = new Block("214", Level.CLUB, 13, Side.NORTH, Tier.VIP_2, new BigDecimal("180.00"), rows);
+
+        // 3. "Play the bad guy": mutate the original list AFTER Block was created
+        rows.set(0, 99);
+
+        // 4. Verify Block was NOT affected and still has [22, 23]
+        assertThat(block.rowSeats()).containsExactly(22, 23);
+    }
+
+    @Test
+    void sameStadiumEveryTime() {
+        assertThat(Stadium.seatMapFor(1, PRICES).blocks()).isEqualTo(seatMap.blocks());
     }
 }
