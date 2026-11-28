@@ -55,9 +55,9 @@ are **fake**: a console adapter prints them; no SMS provider is used.
 
 | # | Service | Owns | Internal style | Data stores |
 |---|---|---|---|---|
-| 1 | **gateway** | Routing, JWT validation, **Waiting Room**, **Draw**, **Admission Token**, checkout grant, rate limits, all SSE fan-out | Reactive filter pipeline + one pure `AdmissionPolicy`. No domain model. | Redis (`queue`, `ratelimit`). **No database.** |
+| 1 | **gateway** | Routing, JWT validation, **Waiting Room**, **Draw**, **Admission Token**, rate limits, all SSE fan-out | Reactive filter pipeline + one pure `AdmissionPolicy`. No domain model. | Redis (`queue`, `ratelimit`). **No database.** |
 | 2 | **identity** | Fan/Admin/Steward, fake OTP → **Verified Identity**, **Device** binding, **Purchase Limit** ledger, JWT issuance (JWKS). ⭐ Stretch: **Fraud Ring Detection** (`riskgraph/`, Neo4j) | Layered MVC; `OtpSender` port (console + real adapter) | Postgres (⭐ + Neo4j) |
-| 3 | **catalog** | **Match**, Team, Competition, Standings, **Importance**, weather, live scores, **Final Score**. ⭐ Stretch: Kafka Streams **Demand Multiplier** | Hexagonal + anti-corruption layer. `MatchFeed`/`WeatherFeed` ports, live + fixture adapter each | Postgres + Redis cache |
+| 3 | **catalog** | **Match**, Team, Competition, **Importance**. ⭐ Stretch: live score, weather, **Final Score**, Kafka Streams **Demand Multiplier** | Hexagonal + anti-corruption layer. `MatchFeed`/`WeatherFeed` ports, live + fixture adapter each | Postgres + Redis cache |
 | 4 | **inventory** | **Seat Map**, **Block**, **Seat State**, **Hold**, **Run**, **No-Orphan** scorer, **Allocator**, occupancy, **all Pricing**, **Quote** | Tactical DDD. Pure `domain/` and `pricing/`; Redis + Lua called directly by an adapter class — no port (ADR-0005) | Postgres + dedicated Redis (AOF + replica) |
 | 5 | **ticketing** | **Order**, Payment Attempt, **Idempotency Key**, **Confirmation Saga**, **Outbox**, **Ticket**, **Rotating Credential**, **Scan Ledger**, **Dispute**. ⭐ Stretch: **Resale**, **Print Credential**, **Ticket Document**, **Souvenir** | DDD aggregates + saga orchestration + append-only ledger. `PaymentGateway` port (mock + Stripe) | Postgres (⭐ + MinIO) |
 
@@ -99,7 +99,7 @@ lives — invariants, boundaries, or throughput."
 |---|---|---|
 | Browser → any service | HTTPS via `gateway` | single public entry, auth + admission at the edge |
 | gateway → browser | SSE (fed by Redis pub/sub) | one-way server push, survives proxies, cheap |
-| ticketing → inventory | sync HTTP (confirm/unconfirm) | saga step needs an answer now |
+| ticketing → inventory | sync HTTP (read the Hold and its Quote, confirm, unconfirm) | saga step needs an answer now |
 | ticketing → identity | sync HTTP (purchase-limit reserve) | saga step, one per Order (~15–25k per Match) |
 | everything else | Kafka events keyed by `matchId` | decoupling, per-match ordering, replay |
 
@@ -122,8 +122,8 @@ Rule: **synchronous calls only inside the Confirmation Saga.** Everything else i
 
 ## 8. External feeds (catalog)
 
-Football-Data.org free tier ≈ 10 req/min. So: scheduled sync (fixtures daily, scores
-~60 s **only inside live windows**), ETag / `If-Modified-Since`, Redis cache with
+Football-Data.org free tier ≈ 10 req/min. So: one scheduled sync a day for
+fixtures (TKT-901; ⭐ scores about every 60 s inside live windows), ETag / `If-Modified-Since`, Redis cache with
 stale-while-revalidate, Resilience4j circuit breaker + backoff, and a **persisted local
 projection** so the site works when the provider is down.
 **Never call an external API on a user request path.**
@@ -160,7 +160,7 @@ plain Java records (no Spring), each with a `schemaVersion` field.
 | `match.scheduled` | catalog | inventory (generate Seat Map + warmup) | outbox | matchId, kickoffAt, bookingOpensAt, competitionTier | 4 |
 | `match.importance.changed` | catalog | inventory (pricing input) | outbox, compacted | matchId, importance | 9 |
 | `seat.held` | inventory | gateway (SSE), ⭐ catalog (velocity) | **best-effort** | matchId, holdId, seatIds, heldAt | 3 |
-| `hold.expired` | inventory | ticketing, gateway | **best-effort** | matchId, holdId, seatIds | 3 |
+| `hold.expired` | inventory | gateway (SSE), ⭐ catalog (velocity) | **best-effort** | matchId, holdId, seatIds | 3 |
 | `seat.released` | inventory | gateway (SSE) | best-effort | matchId, seatIds, reason | 3 |
 | `seat.sold` | inventory | gateway (SSE) | outbox | matchId, seatIds, orderId | 4 |
 | `price.changed` | inventory | gateway (SSE) | best-effort | matchId, tier, price | 9 |
@@ -189,22 +189,25 @@ All public traffic enters through `gateway`. Errors are RFC 9457 `ProblemDetail`
 (`application/problem+json`). Until JWT exists (TKT-604), the caller identity is passed
 in a temporary `X-Fan-Id` header, which the gateway will later derive from the token.
 
+**Every Admin path starts with `/admin`**, so one gateway rule guards them all: from TKT-604
+only a token with role `ADMIN` passes. There is one Admin, seeded in `identity`, who signs in
+with the same one-time code as a Fan. Until the Admin screens exist (the heatmap in TKT-1203,
+⭐ STR-12) the Admin uses `curl`. Before TKT-604 these paths are open; each PR says so.
+
 ### inventory
 
-| Method | Path | Role | Purpose | Ticket |
-|---|---|---|---|---|
 The JSON shapes are the ones in `frontend/stadium-site/lib/domain/types.ts`; the
 frontend fixed them first (FRONTEND-DEVIATIONS D-5 to D-9) and the backend follows.
 
 | Method | Path | Role | Purpose | Ticket |
 |---|---|---|---|---|
-| POST | `/matches/{matchId}/seatmap` | Admin | generate Seat Map → 201, 409 if exists | TKT-105 |
+| POST | `/admin/matches/{matchId}/seatmap` | Admin | generate Seat Map → 201, 409 if exists | TKT-105 |
 | GET | `/matches/{matchId}/seatmap` | Fan | the 120 Blocks with `rowSeats`, Tier and Base Price (static layout) | TKT-105 |
 | POST | `/admin/matches/{matchId}/warmup` | Admin | rebuild Redis Seat States from Postgres | TKT-106 |
 | GET | `/matches/{matchId}/occupancy` | Fan/Admin | available / held / sold for the Match and per Block, O(1) | TKT-106 |
 | GET | `/matches/{matchId}/seat-states` | Fan | one `A`/`H`/`S` string per Block; `?blocks=101,102` for some | TKT-203 |
 | POST | `/matches/{matchId}/holds` | Fan | hold explicit Seats or `mode=ADJACENT` → 201 Hold + Quote | TKT-204 / TKT-302 |
-| GET | `/matches/{matchId}/holds/{holdId}` | Fan (owner) | Hold details + `expiresAt` | TKT-204 |
+| GET | `/matches/{matchId}/holds/{holdId}` | Fan (owner) | Hold details + `expiresAt`, with its Quote from TKT-304; also read by ticketing as that Fan | TKT-204 |
 | DELETE | `/matches/{matchId}/holds/{holdId}` | Fan (owner) | release → 204 | TKT-204 |
 | GET | `/matches/{matchId}/quotes/{quoteId}` | Fan | immutable Quote | TKT-304 |
 | PUT | `/admin/matches/{matchId}/tier-prices` | Admin | set Price Overrides; 409 after `bookingOpensAt` | TKT-703 |
@@ -268,9 +271,11 @@ Every error is a `ProblemDetail`; the frontend reads `type`, never the status al
 | `/problems/purchase-limit` | 422 | the Fan would hold more than 4 Seats | `currentSeats` | TKT-204 |
 | `/problems/hold-expired` | 404 / 409 | the Hold ran out | — | TKT-204, TKT-505 |
 | `/problems/no-run-available` | 409 | no Seats together left for `mode=ADJACENT` | — | TKT-302 |
+| `/problems/seat-map-exists` | 409 | `POST /admin/matches/{matchId}/seatmap` for a Match that already has one | — | TKT-105 |
 | `/problems/not-found` | 404 | Match, Seat Map, Hold or Order not found (or not yours) | — | TKT-105 |
 | `/problems/booking-not-open` | 403 | before `bookingOpensAt` | `bookingOpensAt` | TKT-702 |
 | `/problems/not-admitted` | 403 | `POST …/holds` without a live admission | — | TKT-702 |
+| `/problems/hold-limit` | 403 | a fourth Hold in one admission (ADR-0009) | — | TKT-702 |
 | `/problems/not-signed-in` | 401 | `POST /orders` before the Fan has confirmed a mobile number | — | TKT-604 |
 | `/problems/otp-invalid` | 422 | wrong or expired one-time code | — | TKT-604 |
 | `/problems/idempotency-mismatch` | 422 | same `Idempotency-Key`, different body | — | TKT-503 |
@@ -281,8 +286,8 @@ Every error is a `ProblemDetail`; the frontend reads `type`, never the status al
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/orders` | create Order from holdId; `Idempotency-Key` header; requires checkout grant and a confirmed mobile number (401 `not-signed-in`); 409 `order-exists` carries the existing `orderId` |
-| GET | `/orders/{orderId}` | order status (PENDING / CONFIRMED / FAILED) |
+| POST | `/orders` | create Order from holdId; `Idempotency-Key` header; requires the Fan's own live Hold (otherwise 404) and a confirmed mobile number (401 `not-signed-in`); 409 `order-exists` carries the existing `orderId` |
+| GET | `/orders/{orderId}` | order status (PENDING / CONFIRMED / FAILED); PENDING past its Hold's end reads as FAILED (DESIGN §4) |
 | POST | `/orders/{orderId}/payment-attempts` | retry payment with another method |
 | GET | `/me/tickets` | Fan's tickets |
 | GET | `/tickets/{ticketId}/credential` | device-bound secret (once per Device) |
@@ -292,8 +297,8 @@ Every error is a `ProblemDetail`; the frontend reads `type`, never the status al
 
 ### catalog (Sprints 4, 9)
 
-`GET /matches`, `GET /matches/{id}`, `GET /competitions/{id}/standings`,
-`GET /matches/{id}/live`, `POST /admin/sync` (manual sync trigger).
+`GET /matches`, `GET /matches/{id}`, `POST /admin/sync` (manual sync trigger),
+⭐ `GET /matches/{id}/live`.
 
 ### gateway (Sprints 6–8)
 
@@ -302,8 +307,8 @@ Every error is a `ProblemDetail`; the frontend reads `type`, never the status al
 | POST | `/waiting-room/{matchId}/register` | join; joining twice keeps the same place → Waiting Room status | TKT-701 |
 | GET | `/waiting-room/{matchId}/status` | the Fan's status, read once (first load, reconnects) | TKT-701 |
 | GET | `/waiting-room/{matchId}/position` | SSE: the same status every time it changes | TKT-701 / TKT-702 |
-| GET | `/stream/matches/{matchId}` | SSE: `seat-delta` events, later prices and live score | TKT-801 |
-| GET | `/stream/admin/matches/{matchId}/occupancy` | SSE for the Admin heatmap | TKT-1203 |
+| GET | `/stream/matches/{matchId}` | SSE: `seat-delta` events, later prices (⭐ live score) | TKT-801 |
+| GET | `/admin/stream/matches/{matchId}/occupancy` | SSE for the Admin heatmap | TKT-1203 |
 
 **Waiting Room status** — one shape with four phases (D-6):
 
@@ -315,9 +320,9 @@ Every error is a `ProblemDetail`; the frontend reads `type`, never the status al
 { "phase": "ADMITTED",   "drawnPosition": 10412, "admissionExpiresAt": "2026-…Z" }
 ```
 
-`admissionExpiresAt` moves: now + 10 min without a live Hold, the Hold's `expiresAt`
-while one is live, never past 30 min after admission (DESIGN §1). When it passes, the
-phase is `NOT_JOINED` again.
+`admissionExpiresAt` moves (ADR-0009): a Hold made pushes it back by the Hold's 8 minutes, a
+Hold released early brings it forward again, and with no Holds left it is the end of the last
+live Hold. When it passes, or an Order is CONFIRMED, the phase is `NOT_JOINED` again.
 
 **Match stream** — named event `seat-delta`, one per batch of changes (D-7):
 

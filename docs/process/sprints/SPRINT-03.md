@@ -1,67 +1,111 @@
-# Sprint 3 — Adjacency, Price & Events
+# Sprint 3 — Expiry, Price & Events
 
 | | |
 |---|---|
-| **Sprint goal** | A Fan can ask for "4 seats together" and get the best Run without leaving Orphans; every Hold comes with an immutable, correctly priced Quote; hold lifecycle events reach Kafka. |
+| **Sprint goal** | A Fan can hold Seats over HTTP and release them; abandoned Holds free themselves; every Hold comes with an immutable, correctly priced Quote; hold lifecycle events reach Kafka. |
 | **Dates** | Dec 9 – Dec 22, 2026 |
-| **Capacity** | 24 points · **Milestone** M1 Bookable Core |
-| **Status** | Outline-level detail — refine with `/grill-with-docs` at Sprint 3 Planning |
+| **Capacity** | 24 points (22 planned) · **Milestone** M1 Bookable Core |
+| **Status** | Re-planned 2026-11-25: TKT-203 to 205 came from Sprint 2; TKT-301 and 302 moved to Sprint 4. Refine with `/grill-with-docs` at Sprint 3 Planning |
 
 | Rank | Ticket | Issue | Title | Pts | Depends on |
 |---|---|---|---|---|---|
-| 1 | TKT-301 | — | Run search + No-Orphan scorer (pure, property-tested) | 5 | TKT-201 |
-| 2 | TKT-302 | — | Seats together: ranked candidates held atomically | 8 | TKT-301, TKT-204 |
-| 3 | TKT-303 | — | Pure pricing module | 5 | — |
-| 4 | TKT-304 | — | Immutable Quote with every Hold | 3 | TKT-303, TKT-204 |
-| 5 | TKT-305 | — | Kafka + `contracts` + hold lifecycle events | 3 | TKT-205 |
+| 1 | TKT-203 | — | Release + lazy expiry | 3 | TKT-202 |
+| 2 | TKT-204 | — | Hold API: create, get, release, 4-seat cap | 5 | TKT-202, TKT-203 |
+| 3 | TKT-205 | — | Hold expiry sweeper (safe with several pods) | 3 | TKT-203 |
+| 4 | TKT-303 | — | Pure pricing module | 5 | — |
+| 5 | TKT-304 | — | Immutable Quote with every Hold | 3 | TKT-303, TKT-204 |
+| 6 | TKT-305 | — | Kafka + `contracts` + hold lifecycle events | 3 | TKT-205 |
+
+**Sprint demo**
+```bash
+curl -X POST localhost:8081/matches/1/holds -H 'X-Fan-Id: 1' -H 'Content-Type: application/json' \
+     -d '{"mode":"EXPLICIT","seatIds":["214-R07-01","214-R07-02"]}'          # 201, with its Quote
+# same seats, other Fan → 409 with conflictingSeatIds
+# DELETE /matches/1/holds/{id} → 204; occupancy back to 60560/0/0
+curl 'localhost:8081/matches/1/seat-states?blocks=214' | jq -r '.blocks["214"][0:30]'
+```
 
 ---
 
-## TKT-301 — Run search + No-Orphan scorer (pure, property-tested)
+## TKT-203 — Release + lazy expiry
 
-**Goal** — For a Fan asking for k Seats together, the system ranks the best available Runs
-and avoids leaving single unsellable Seats.
+**Goal** — A Fan can release a Hold, and Seats of an abandoned Hold are available the
+moment it expires — even if no background job has run.
 
-**Why** — Rich policy lives in pure Java where it can be property-tested; Lua only verifies
-and holds (DESIGN §A).
+**Why** — Expiry is the clock of record: correctness must not wait for a sweeper.
 
 **Acceptance criteria**
-- Example: in a Row `[x . . . . x]`, k = 2 → the best Run leaves no single free Seat.
-- In a Row `[x . . x]`, k = 1 → an Orphan is unavoidable, and a candidate is still
-  returned, marked as allowed to leave one (soft constraint).
-- For random Rows of 1–40 Seats, random fill and k of 1–4: every candidate is contiguous,
-  of length k, inside one Row, on free Seats only; if any orphan-free placement exists,
-  the first candidate is orphan-free.
-- The input is a Row's slice of its Block's state string (`A` free, `H`/`S` taken), cut
-  out with the offsets from `row_seats` (ADR-0008).
-- No Spring or Redis in this code.
+- Releasing a Hold frees exactly its own Seats; a Seat meanwhile held by someone else is untouched.
+- Releasing the same Hold twice: the second call changes nothing, counters unchanged.
+- Given a Hold that lives 1 s and no sweeper, when it expires, then its Seats show as
+  available and can be held again.
+- `GET /matches/{matchId}/seat-states` returns one `A`/`H`/`S` string per Block, read
+  with one `MGET`; `?blocks=101,102` returns only those Blocks. The read does not apply
+  lazy expiry: an expired Seat shows `H` until the sweeper frees it (ADR-0008).
 
-**Learning focus** — property-based testing with jqwik (generators, shrinking) · soft vs
-hard constraints · Yield · why scoring stays out of Redis.
+**Out of scope** — the sweeper (TKT-205), the hold endpoints (TKT-204).
 
-**Points** 5 · **Depends on** TKT-201
+**Learning focus** — idempotency as a design property · compare-and-set · why keyspace
+notifications are not reliable · waiting in tests with Awaitility.
+
+**Points** 3 · **Depends on** TKT-202
 
 ---
 
-## TKT-302 — Seats together: ranked candidates held atomically
+## TKT-204 — Hold API: create, get, release, 4-seat cap
 
-**Goal** — "Pick 4 seats together for me" returns adjacent Seats in one request, even while
-hundreds of others pick at the same time.
+**Goal** — A Fan can hold Seats picked on the map, see how long the Hold has left, and release it.
 
 **Acceptance criteria**
-- The result is k contiguous Seats in one Row, all in the new Hold.
-- 200 concurrent requests on a nearly full Block: no Seat is held twice; every success is contiguous.
-- A candidate taken between ranking and holding is skipped in favour of the next one.
-- When no orphan-free Run is left, the request still succeeds with an allowed-Orphan candidate.
-- Nothing available → 409 problem `no-run-available` after at most 3 attempts.
-- The Fan cap applies exactly as for explicit Seats.
-- The frontend's "pick seats together" switches to `mode=ADJACENT` after the backend is
-  done; until then it suggests Seats in the browser and holds them by id.
+- `POST /matches/{m}/holds` with explicit Seats → 201 with `holdId`, `seatIds`, `expiresAt`.
+- Seats taken → 409 `/problems/seats-unavailable` with `conflictingSeatIds`.
+- More than 4 Seats, duplicates or unknown Seat ids → 422 `/problems/invalid-hold`; cap
+  exceeded → 422 `/problems/purchase-limit` with `currentSeats`.
+- `GET` of one's own Hold → the Hold with `expiresAt`; of an expired Hold → 404
+  `/problems/hold-expired`.
+- The cap counts live Holds only. Bought Tickets count towards four only once the
+  Purchase Limit ledger exists (TKT-1003); until then the frontend stops it.
+- `DELETE` by another Fan → 404 (do not reveal the Hold exists); by the owner → 204 and
+  the Seats are available.
+- The Fan comes from a temporary `X-Fan-Id` header (replaced by JWT in TKT-604); the Hold
+  lifetime is configurable (default 8 minutes).
 
-**Learning focus** — optimistic read + atomic verify (the idea behind compare-and-set and
-`@Version`) · bounded retry · `GETRANGE` on a Row's slice.
+**Out of scope** — adjacent mode (TKT-302), Quote (TKT-304).
 
-**Points** 8 · **Depends on** TKT-301, TKT-204
+**Learning focus** — Bean Validation and where it runs · `@RequestHeader` · mapping result
+types to HTTP status · `Duration` binding · 404 vs 403 as an information leak.
+
+**Points** 5 · **Depends on** TKT-202, TKT-203
+
+---
+
+## TKT-205 — Hold expiry sweeper (safe with several pods)
+
+**Goal** — Seats from expired Holds turn available on everyone's map within about a
+second, and Occupancy counters are right.
+
+**Why** — Lazy expiry gives correctness; the sweeper gives UX and accurate counters. Several
+pods may sweep at once: `release_hold` is atomic and idempotent, so one wins and the others
+change nothing. No lock is needed (ShedLock was dropped on 2026-11-25).
+
+**Acceptance criteria**
+- An expired Hold is released within 2 s and Occupancy returns to its pre-hold value.
+- A Hold the Fan released before expiry is not counted twice.
+- With two application instances, each expired Hold is released exactly once,
+  and only the winner publishes.
+- A failure on one Match does not stop the sweep of other Matches.
+- Metrics: a counter of expired Holds and a timer per sweep.
+
+**Notes** — Hold events go through a publisher with a no-op adapter until TKT-305 (two
+adapters → a real port, ADR-0005).
+
+**Out of scope** — publishing to Kafka (TKT-305).
+
+**Learning focus** — `@Scheduled` (`fixedDelay` vs `fixedRate`) and the scheduler thread ·
+idempotency instead of a distributed lock · Micrometer counters and timers · bounded
+batches per tick.
+
+**Points** 3 · **Depends on** TKT-203
 
 ---
 

@@ -3,7 +3,7 @@
 // The output is one self-contained page — open it by double-clicking.
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const lessonsDir = join(here, "lessons");
@@ -222,6 +222,19 @@ const data = { built: new Date().toISOString().slice(0, 16).replace("T", " "), l
   quizzes: lessons.flatMap((l) => l.quizzes.map((q) => ({ ...q, question: inline(q.question), options: q.options.map(inline), why: inline(q.why) }))),
   tickets: [...allTickets.map((t) => ({ id: t.id, title: t.title, sprint: "Sprint " + sprints.find((s) => s.tickets.includes(t)).n })),
             ...stretch.map((t) => ({ id: t.id, title: t.title, sprint: "Stretch" }))] };
+
+// ── System tab: architecture, simulation and visuals (system-tour.mjs) ─────
+// Each ticket carries its live status, so the simulation shows what is built and what is planned.
+const tour = await import(pathToFileURL(join(here, "system-tour.mjs")).href);
+const ticketInfo = {};
+for (const s of sprints) for (const t of s.tickets) ticketInfo[t.id] = { title: t.title, pts: +t.pts || 0, status: t.status, sprint: s.n };
+const how = await import(pathToFileURL(join(here, "how-it-works.mjs")).href);
+const interview = await import(pathToFileURL(join(here, "interview.mjs")).href);
+data.system = { ...tour, ticketInfo, howItWorks: how.rules, interview: { kinds: interview.kinds, sets: interview.sets } };
+for (const r of how.rules) if (!ticketInfo[r.ticket]) console.warn(`how-it-works: "${r.id}" names ${r.ticket}, which is not in the roadmap`);
+for (const s of interview.sets) if (!ticketInfo[s.ticket]) console.warn(`interview: ${s.ticket} is not in the roadmap`);
+for (const step of [...tour.steps, ...tour.branches.flatMap((b) => b.steps)])
+  for (const id of step.tickets) if (!ticketInfo[id]) console.warn(`system-tour: step "${step.id}" names ${id}, which is not in the roadmap`);
 const articles = lessons.map((l) => `<article class="lesson" id="lesson-${l.id}" data-id="${l.id}" hidden>
 <header class="lesson-head"><p class="eyebrow">Sprint ${esc(l.sprint)} · ${esc(l.points)} pts${l.source ? ` · Primary source: ${inline(l.source)}` : ""}</p>
 <h1>${esc(l.id)} — ${esc(l.title)}</h1><span class="pill ${l.status}">${l.status === "done" ? "Done" : l.status === "in-progress" ? "In progress" : "Lesson ready"}</span></header>
@@ -234,6 +247,8 @@ const page = template
   .replace("/*__DATA__*/", () => JSON.stringify(data).replace(/</g, "\\u003c"))
   .replace("<!--__ARTICLES__-->", () => articles)
   .replace("<!--__NOTES__-->", () => notesHtml)
-  .replace("<!--__SPRINTS__-->", () => sprintsHtml);
+  .replace("<!--__SPRINTS__-->", () => sprintsHtml)
+  .replace("/*__SYSTEM_CSS__*/", () => readFileSync(join(here, "system.css"), "utf8"))
+  .replace("/*__SYSTEM_JS__*/", () => readFileSync(join(here, "system.js"), "utf8"));
 writeFileSync(join(here, "index.html"), page);
 console.log(`learning site: ${lessons.length} lesson(s) → ${join(here, "index.html")}`);

@@ -25,10 +25,6 @@ _Avoid_: scanner, guard
 One football fixture with seats for sale.
 _Avoid_: event, game
 
-**Standings**:
-The league table the Match belongs to.
-_Avoid_: ranking
-
 **Importance**:
 How much a Match matters (a derby, a title decider); it raises the price.
 _Avoid_: hype
@@ -164,16 +160,12 @@ The random ordering of everyone in the Waiting Room when booking opens, so arriv
 _Avoid_: lottery, raffle
 
 **Admission Token**:
-Permission for one Fan to start booking a Match.
+Permission for one Fan to book a Match: ten minutes to choose, paused during a Hold, and at most three Holds.
 _Avoid_: pass
 
 **Admission Cap**:
 The most Fans admitted to book one Match at the same time.
 _Avoid_: capacity, slots
-
-**Checkout Grant**:
-Permission to pay for one specific Hold; it ends with the Hold.
-_Avoid_: session
 
 **Bot Risk** ⭐:
 An advisory score that a visitor is automated; it adds friction, never blocks.
