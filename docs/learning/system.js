@@ -299,7 +299,7 @@ const tryRun = {
   },
 };
 function renderRules() {
-  const R = SYS.rules || [];
+  const R = SYS.howItWorks || [];
   $("#sys-rules").innerHTML = `
 <div class="sys-card"><h2>How it works</h2>
 <p class="sys-lead">Every rule of the domain on one card: in brief, a picture, a worked example with real numbers, and the usual mix-ups. Cards marked <em>next</em> are rules you build later in the ticket. Where it helps, try the rule yourself.</p>

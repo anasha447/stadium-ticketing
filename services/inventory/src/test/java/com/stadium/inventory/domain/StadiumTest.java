@@ -1,6 +1,7 @@
 package com.stadium.inventory.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -118,6 +119,21 @@ class StadiumTest {
     @Test
     void sameStadiumEveryTime() {
         assertThat(Stadium.seatMapFor(1, PRICES).blocks()).isEqualTo(seatMap.blocks());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "101-R01-01, 0", "101-R01-18, 17", "101-R02-01, 18",
+            "214-R07-12, 147", "101-R24-24, 503", "340-R28-30, 727"})
+    void givesThePlaceOfASeatInItsBlock(String seatId, int offset) {
+        assertThat(seatMap.offsetOf(seatId)).isEqualTo(offset);
+    }
+
+    @Test
+    void refusesToLocateASeatThatDoesNotExist() {
+        assertThatThrownBy(() -> seatMap.offsetOf("214-R13-01"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("214-R13-01");
     }
 
 }

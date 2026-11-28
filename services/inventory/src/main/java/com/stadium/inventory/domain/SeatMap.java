@@ -39,7 +39,13 @@ public record SeatMap(long matchId, List<Block> blocks) {
     }
 
     public int offsetOf(String seatId) {
-        return 0;   // Step 10
+        SeatPlace place = locate(seatId)
+                .orElseThrow(() -> new IllegalArgumentException("No such Seat: " + seatId));
+        int seatsInFront = 0;
+        for (int row = 1; row < place.row(); row++) {
+            seatsInFront += place.block().rowSeats().get(row - 1);
+        }
+        return seatsInFront + place.seat() - 1;
     }
 
 }
